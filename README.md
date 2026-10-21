@@ -15,6 +15,7 @@ bun install
 bun test
 bun run typecheck
 bun run build
+bun run e2e   # end-to-end test in an Ubuntu container (requires Docker)
 ```
 
 Supported platforms: Linux (Ubuntu) and macOS.

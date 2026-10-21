@@ -4,11 +4,14 @@
   "description": "Declarative, portable and verifiable environments for AI coding agents",
   "type": "module",
   "private": true,
-  "bin": { "smial": "src/cli.ts" },
+  "bin": {
+    "smial": "src/cli.ts"
+  },
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "build": "bun build --compile src/cli.ts --outfile dist/smial"
+    "build": "bun build --compile src/cli.ts --outfile dist/smial",
+    "e2e": "docker build -q -f e2e/Dockerfile -t smial-e2e . && docker run --rm smial-e2e"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
