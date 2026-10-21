@@ -1,7 +1,7 @@
 import { basename, dirname, join, relative, sep } from "node:path";
-import type { Item } from "../items";
+import type { Item, Loss } from "../items";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
-import type { Smialfile } from "../smialfile/schema";
+import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
 
 function isInside(path: string, dir: string): boolean {
@@ -30,7 +30,41 @@ function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   }));
 }
 
-export const claudeCode: Adapter = (smialfile, scope, env) => ({
-  items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env)],
-  losses: [],
-});
+function portable(value: string, scope: Scope, env: Env): string {
+  return scope === "project" && value.startsWith(env.project + sep) ? `./${relative(env.project, value)}` : value;
+}
+
+function server(config: McpServer, scope: Scope, env: Env): Record<string, unknown> {
+  if (config.url) return { type: "http", url: config.url, ...(config.headers && { headers: config.headers }) };
+  return {
+    type: "stdio",
+    command: portable(config.command!, scope, env),
+    ...(config.args && { args: config.args.map((arg) => portable(arg, scope, env)) }),
+    ...(config.env && { env: config.env }),
+  };
+}
+
+function mcp(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; losses: Loss[] } {
+  const file = claudeCodePaths(scope, env).mcp;
+  const entries = Object.entries(smialfile.mcp ?? {});
+  return {
+    items: entries.map(([name, config]) => ({ kind: "json", file, path: ["mcpServers", name], value: server(config, scope, env) })),
+    losses: entries
+      .filter(([, config]) => config.cwd)
+      .map(([name, config]) => ({
+        target: "claude-code",
+        item: `mcp.${name}.cwd`,
+        original: config.cwd!,
+        result: "ignored",
+        reason: "Claude Code has no working directory setting for MCP servers; the server starts in the directory where claude runs",
+      })),
+  };
+}
+
+export const claudeCode: Adapter = (smialfile, scope, env) => {
+  const servers = mcp(smialfile, scope, env);
+  return {
+    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items],
+    losses: servers.losses,
+  };
+};

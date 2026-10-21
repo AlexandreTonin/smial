@@ -76,3 +76,4 @@ export const smialfileSchema = z.strictObject({
 
 export type Smialfile = z.infer<typeof smialfileSchema>;
 export type Target = (typeof TARGETS)[number];
+export type McpServer = NonNullable<Smialfile["mcp"]>[string];

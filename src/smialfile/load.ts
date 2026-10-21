@@ -5,7 +5,7 @@ import { parseDocument } from "yaml";
 import type { z } from "zod";
 import { SmialfileError } from "./errors";
 import { keysAt } from "./keys";
-import { smialfileSchema, type Smialfile } from "./schema";
+import { smialfileSchema, type McpServer, type Smialfile } from "./schema";
 import { suggest } from "./suggest";
 
 export function formatPath(path: PropertyKey[]): string {
@@ -33,6 +33,18 @@ function resolvePath(path: string, base: string, home: string): string {
   return isAbsolute(expanded) ? expanded : resolve(base, expanded);
 }
 
+const isRelative = (value: string) => value.startsWith("./") || value.startsWith("../");
+
+function resolveServer(server: McpServer, at: (path: string) => string): McpServer {
+  const relativeAt = (value: string) => (isRelative(value) ? at(value) : value);
+  return {
+    ...server,
+    ...(server.command && { command: relativeAt(server.command) }),
+    ...(server.args && { args: server.args.map(relativeAt) }),
+    ...(server.cwd && { cwd: at(server.cwd) }),
+  };
+}
+
 function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
   const at = (path: string) => resolvePath(path, base, home);
   return {
@@ -40,6 +52,7 @@ function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
     ...(file.from && { from: typeof file.from === "string" ? { path: at(file.from) } : { ...file.from, path: at(file.from.path) } }),
     ...(file.instructions && { instructions: at(file.instructions) }),
     ...(file.skills && { skills: file.skills.map(at) }),
+    ...(file.mcp && { mcp: Object.fromEntries(Object.entries(file.mcp).map(([name, server]) => [name, resolveServer(server, at)])) }),
   };
 }
 
