@@ -1,0 +1,59 @@
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, resolve } from "node:path";
+import { parseDocument } from "yaml";
+import type { z } from "zod";
+import { SmialfileError } from "./errors";
+import { keysAt } from "./keys";
+import { smialfileSchema, type Smialfile } from "./schema";
+import { suggest } from "./suggest";
+
+export function formatPath(path: PropertyKey[]): string {
+  return path.reduce<string>((text, key) => (typeof key === "number" ? `${text}[${key}]` : text ? `${text}.${String(key)}` : String(key)), "");
+}
+
+function describe(file: string, issue: z.core.$ZodIssue): string[] {
+  if (issue.code === "unrecognized_keys") {
+    const known = keysAt(smialfileSchema, issue.path);
+    return issue.keys.map((key) => {
+      const field = formatPath([...issue.path, key]);
+      const hint = suggest(key, known);
+      return `${file}: unknown field \`${field}\`${hint ? `; did you mean \`${formatPath([...issue.path, hint])}\`?` : ""}`;
+    });
+  }
+  return [`${file}: ${formatPath(issue.path) || "(root)"}: ${issue.message}`];
+}
+
+export function expandHome(path: string, home = homedir()): string {
+  return path === "~" ? home : path.startsWith("~/") ? resolve(home, path.slice(2)) : path;
+}
+
+function resolvePath(path: string, base: string, home: string): string {
+  const expanded = expandHome(path, home);
+  return isAbsolute(expanded) ? expanded : resolve(base, expanded);
+}
+
+function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
+  const at = (path: string) => resolvePath(path, base, home);
+  return {
+    ...file,
+    ...(file.from && { from: typeof file.from === "string" ? { path: at(file.from) } : { ...file.from, path: at(file.from.path) } }),
+    ...(file.instructions && { instructions: at(file.instructions) }),
+    ...(file.skills && { skills: file.skills.map(at) }),
+  };
+}
+
+export function parseSmialfile(text: string, file: string, home = homedir()): Smialfile {
+  const document = parseDocument(text);
+  if (document.errors.length) throw new SmialfileError(document.errors.map((error) => `${file}: ${error.message}`));
+  const result = smialfileSchema.safeParse(document.toJS() ?? {});
+  if (!result.success) throw new SmialfileError(result.error.issues.flatMap((issue) => describe(file, issue)));
+  return resolvePaths(result.data, dirname(file), home);
+}
+
+export async function loadSmialfile(file: string, home = homedir()): Promise<Smialfile> {
+  const text = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
+    throw new SmialfileError([`${file}: ${error.code === "ENOENT" ? "file not found" : error.message}`]);
+  });
+  return parseSmialfile(text, file, home);
+}
