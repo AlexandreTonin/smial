@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { SmialfileError } from "./errors";
 import { loadSmialfile } from "./load";
 import type { Smialfile } from "./schema";
-import { validateFinal } from "./validate";
+import { validateFinal, validateSkills } from "./validate";
 
 export type Resolved = { smialfile: Smialfile; warnings: string[] };
 
@@ -63,7 +63,7 @@ export function merge(parent: Smialfile, child: Smialfile): Smialfile {
 
 const exists = (path: string) => access(path).then(() => true, () => false);
 
-export async function resolveSmialfile(file: string, home = homedir()): Promise<Resolved> {
+async function resolveMerged(file: string, home = homedir()): Promise<Resolved> {
   const { from, ...child } = await loadSmialfile(file, home);
   if (!from) return { smialfile: validateFinal(child, file), warnings: [] };
   const base = typeof from === "string" ? { path: from } : from;
@@ -74,4 +74,10 @@ export async function resolveSmialfile(file: string, home = homedir()): Promise<
   const parent = await loadSmialfile(base.path, home);
   if (parent.from) throw new SmialfileError([`${base.path}: from: chained inheritance is not supported (only one level)`]);
   return { smialfile: validateFinal(merge(parent, child), file), warnings: [] };
+}
+
+export async function resolveSmialfile(file: string, home = homedir()): Promise<Resolved> {
+  const resolved = await resolveMerged(file, home);
+  await validateSkills(resolved.smialfile, file);
+  return resolved;
 }

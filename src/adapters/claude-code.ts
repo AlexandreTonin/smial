@@ -1,4 +1,4 @@
-import { dirname, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import type { Item } from "../items";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
 import type { Smialfile } from "../smialfile/schema";
@@ -21,7 +21,16 @@ function instructions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   return [{ kind: "block", file, value: `@${importPath(smialfile.instructions, file, scope, env)}` }];
 }
 
+function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
+  const dir = claudeCodePaths(scope, env).skills;
+  return (smialfile.skills ?? []).map((skill) => ({
+    kind: "link",
+    file: join(dir, basename(skill)),
+    value: scope === "project" && isInside(skill, env.project) ? relative(dir, skill) : skill,
+  }));
+}
+
 export const claudeCode: Adapter = (smialfile, scope, env) => ({
-  items: [...instructions(smialfile, scope, env)],
+  items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env)],
   losses: [],
 });

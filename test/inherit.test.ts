@@ -97,6 +97,10 @@ describe("H03 inherit from another Smialfile", () => {
   });
 
   test("relative paths of the parent are resolved from the parent folder", async () => {
+    await mkdir(join(home, ".smial", "skills", "a"), { recursive: true });
+    await writeFile(join(home, ".smial", "skills", "a", "SKILL.md"), "");
+    await mkdir(join(project, "skills", "b"), { recursive: true });
+    await writeFile(join(project, "skills", "b", "SKILL.md"), "");
     const { smialfile } = await resolveWith(
       "version: 1\ninstructions: ./AGENTS.md\nskills: [./skills/a]\n",
       "version: 1\nfrom: ~/.smial/Smialfile\ntargets: [claude-code]\nskills: [./skills/b]\n",
