@@ -31,7 +31,7 @@ describe("reconcile decision table (architecture, section 4.1)", () => {
     ["not desired, in manifest, already absent", [], manifestWith(1), undefined, "remove", undefined],
     ["not desired, in manifest, disk edited", [], manifestWith(1), 9, "conflict", "edited manually"],
   ])("%s", async (_, desired, manifest, current, action, reason) => {
-    expect(await actionOf(desired as Item[], manifest as Manifest, current)).toEqual({ action: action as string, reason: reason as string | undefined });
+    expect(await actionOf(desired as Item[], manifest as Manifest, current)).toEqual({ action: action as never, reason: reason as string | undefined });
   });
 
   test("items neither desired nor in the manifest are not touched", async () => {

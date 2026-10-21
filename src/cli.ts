@@ -3,7 +3,7 @@ import { Command, Option } from "commander";
 import { homedir } from "node:os";
 import pkg from "../package.json";
 import { build, type BuildOptions } from "./build";
-import { formatSummary } from "./build/summary";
+import { formatSummary, summaryJson } from "./build/summary";
 import { SCOPES } from "./paths";
 import { smialfileJsonSchema } from "./smialfile/json-schema";
 import { TARGETS } from "./smialfile/schema";
@@ -20,9 +20,11 @@ program
   .addOption(new Option("--target <agent>", "build only one agent").choices(TARGETS))
   .option("--force", "overwrite items edited manually")
   .option("--dry-run", "show the changes without writing")
-  .action(async (options: BuildOptions) => {
-    const result = await build({ home: homedir(), project: process.cwd() }, options);
-    process.stdout.write(formatSummary(result));
+  .option("--json", "print the summary as JSON")
+  .action(async (options: BuildOptions & { json?: boolean }) => {
+    const home = homedir();
+    const result = await build({ home, project: process.cwd() }, options);
+    process.stdout.write(options.json ? summaryJson(result) : formatSummary(result, home));
     if (result.conflicts.length) process.exitCode = 1;
   });
 

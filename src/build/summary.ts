@@ -1,22 +1,45 @@
 import type { Item } from "../items";
+import type { Change } from "./reconcile";
 import type { BuildResult } from ".";
 
-function label(item: Item): string {
-  if (item.kind === "json") return `${item.file} ${item.path.join(".")}`;
-  if (item.kind === "json-entry") return `${item.file} ${item.path.join(".")} ${JSON.stringify(item.value)}`;
-  return item.file;
+const SYMBOLS: Partial<Record<Change["action"], string>> = { create: "+", update: "~", remove: "-", conflict: "!" };
+
+const visible = (changes: Change[]) => changes.filter(({ action }) => SYMBOLS[action]);
+
+function location(item: Item): string {
+  if (item.kind === "json") return item.path.join(".");
+  if (item.kind === "json-entry") return `${item.path.join(".")} ${JSON.stringify(item.value)}`;
+  return item.kind === "block" ? "smial block" : `link to ${item.value}`;
 }
 
-export function formatSummary(result: BuildResult): string {
+function display(path: string, home: string): string {
+  return path.startsWith(`${home}/`) ? `~/${path.slice(home.length + 1)}` : path;
+}
+
+export function formatSummary(result: BuildResult, home: string): string {
   const lines: string[] = [];
-  for (const { scope, changes, warnings } of result.scopes) {
+  for (const { scope, changes, losses, warnings } of result.scopes) {
     lines.push(`${scope}:`);
-    const visible = changes.filter(({ action }) => action !== "unchanged" && action !== "adopt");
-    if (!visible.length) lines.push("  nothing to do");
-    for (const change of visible) lines.push(`  ${change.action.padEnd(8)} ${label(change.item)}${change.reason ? ` (${change.reason})` : ""}`);
+    const shown = visible(changes);
+    if (!shown.length) lines.push("  nothing to do");
+    for (const [file, fileChanges] of Map.groupBy(shown, ({ item }) => item.file)) {
+      lines.push(`  ${display(file, home)}`);
+      for (const { action, item, reason } of fileChanges) lines.push(`    ${SYMBOLS[action]} ${location(item)}${reason ? ` (${reason})` : ""}`);
+    }
+    for (const loss of losses) lines.push(`  loss: ${loss.target} ${loss.item}: ${loss.result} (${loss.reason})`);
     for (const warning of warnings) lines.push(`  warning: ${warning}`);
   }
   if (result.conflicts.length) lines.push("conflicts found; nothing was written (use --force to overwrite)");
+  else if (!result.written) lines.push("dry run; nothing was written");
   return `${lines.join("\n")}\n`;
 }
 
+export function summaryJson(result: BuildResult): string {
+  const scopes = result.scopes.map(({ scope, changes, losses, warnings }) => ({
+    scope,
+    changes: visible(changes).map(({ action, item, reason }) => ({ action, ...item, ...(reason && { reason }) })),
+    losses,
+    warnings,
+  }));
+  return `${JSON.stringify({ written: result.written, conflicts: result.conflicts.length, scopes }, null, 2)}\n`;
+}

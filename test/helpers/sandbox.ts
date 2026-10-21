@@ -25,7 +25,7 @@ export function useSandbox(): { env: Env; write: (path: string, content: string)
     cli(...args) {
       const proc = Bun.spawnSync(["bun", join(import.meta.dir, "../../src/cli.ts"), ...args], {
         cwd: env.project,
-        env: { ...process.env, HOME: env.home },
+        env: { ...process.env, HOME: env.home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" },
       });
       return { code: proc.exitCode ?? 1, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
     },
