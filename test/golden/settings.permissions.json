@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(git status)",
+      "Read(./src/**)",
+      "WebFetch(domain:example.com)",
+      "mcp__docs__search"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Edit(./docs/**)",
+      "Write(./docs/**)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Read(./.env)",
+      "mcp__danger"
+    ]
+  }
+}

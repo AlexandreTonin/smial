@@ -10,7 +10,9 @@ const stringMap = z.record(z.string(), z.string());
 const jsonObject = z.record(z.string(), z.unknown());
 const permissionRule = z
   .string()
-  .regex(new RegExp(`^(${PERMISSION_ACTIONS.join("|")})\\(.+\\)$`), `must be action(pattern) with action in ${PERMISSION_ACTIONS.join(", ")}`);
+  .regex(new RegExp(`^(${PERMISSION_ACTIONS.join("|")})\\(.+\\)$`), `must be action(pattern) with action in ${PERMISSION_ACTIONS.join(", ")}`)
+  .refine((rule) => !rule.startsWith("shell(") || !rule.slice(6, -1).replace(/ \*$/, "").includes("*"), "shell patterns only accept * at the end, after a space")
+  .refine((rule) => !rule.startsWith("mcp(") || /^mcp\([^/()]+\/[^/()]+\)$/.test(rule), "mcp patterns must be server/tool or server/*");
 const permissionList = z.array(permissionRule);
 
 const requirement = z.strictObject({

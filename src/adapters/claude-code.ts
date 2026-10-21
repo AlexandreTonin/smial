@@ -3,6 +3,7 @@ import type { Item, Loss } from "../items";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
 import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
+import { claudeCodeRules } from "./claude-code-permissions";
 
 function isInside(path: string, dir: string): boolean {
   const rel = relative(dir, path);
@@ -61,10 +62,21 @@ function mcp(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; los
   };
 }
 
+const LISTS = ["allow", "ask", "deny"] as const;
+
+function permissions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
+  const file = claudeCodePaths(scope, env).settings;
+  return LISTS.flatMap((list) =>
+    [...new Set((smialfile.permissions?.[list] ?? []).flatMap(claudeCodeRules))].map(
+      (value): Item => ({ kind: "json-entry", file, path: ["permissions", list], value }),
+    ),
+  );
+}
+
 export const claudeCode: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
   return {
-    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items],
+    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...permissions(smialfile, scope, env)],
     losses: servers.losses,
   };
 };
