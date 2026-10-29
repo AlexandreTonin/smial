@@ -9,6 +9,8 @@ import arm from "../assets/toca/arm.txt?raw";
 ---
 
 <svg class="art toca" viewBox="0 0 1024 1024" role="img" aria-label="Desenho em nanquim de uma toca redonda numa colina, com chaminé e caminho de pedras" data-toca>
+  <defs><filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="18" /></filter></defs>
+  <circle class="window-halo" cx="720" cy="600" r="70" filter="url(#halo)" />
   <circle class="window-glow" cx="720" cy="600" r="44" />
   <path class="ink" d={interior} />
   <g class="room">
@@ -41,6 +43,7 @@ import arm from "../assets/toca/arm.txt?raw";
   .ink { fill: var(--ink); fill-rule: evenodd; }
   .leaf-board { fill: var(--bg); }
   .window-glow { fill: #f2b53a; opacity: 0; }
+  .window-halo { fill: #f5b83c; opacity: 0; transform-box: fill-box; transform-origin: center; }
   .leaf { transform-box: view-box; transform-origin: 336px 760px; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
   .toca:hover .leaf, .toca.open .leaf { transform: scaleX(0.14); transition-timing-function: cubic-bezier(.2, .8, .3, 1); }
   .smoke.late { opacity: 0; }
@@ -54,8 +57,9 @@ import arm from "../assets/toca/arm.txt?raw";
   .blade { transform-box: view-box; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .window-glow { animation: light 1.6s ease-out 1.1s forwards, flame 3.4s linear 2.7s infinite; }
-    .room-light { animation: flame-fill 2.9s linear infinite; }
+    .window-glow { animation: light 1.6s ease-out 1.1s forwards, flame 2.1s linear 2.7s infinite; }
+    .window-halo { animation: halo 2.1s linear 2.7s infinite; }
+    .room-light { animation: flame-fill 1.7s linear infinite; }
     .smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: rise 5.2s ease-in-out infinite; }
     .smoke.late { animation-delay: -2.6s; }
     .blade { animation: wind 3.6s ease-in-out infinite; }
@@ -63,6 +67,7 @@ import arm from "../assets/toca/arm.txt?raw";
   }
   @media (prefers-reduced-motion: reduce) {
     .window-glow { opacity: 1; }
+    .window-halo { opacity: .45; }
     .leaf, .room, .dweller { transition: none; }
   }
 
@@ -74,24 +79,40 @@ import arm from "../assets/toca/arm.txt?raw";
     100% { opacity: 1; }
   }
   @keyframes flame {
-    0%   { opacity: 1;   fill: #f2b53a; }
-    9%   { opacity: .86; fill: #eaa52e; }
-    15%  { opacity: .95; }
-    27%  { opacity: .8;  fill: #e39a2a; }
-    33%  { opacity: 1;   fill: #f6c24c; }
-    48%  { opacity: .9; }
-    56%  { opacity: .74; fill: #e09528; }
-    61%  { opacity: .97; fill: #f4bb44; }
-    78%  { opacity: .88; }
-    86%  { opacity: 1;   fill: #f7c853; }
-    100% { opacity: 1;   fill: #f2b53a; }
+    0%   { opacity: 1;   fill: #f6c24c; }
+    7%   { opacity: .55; fill: #d98a22; }
+    12%  { opacity: .9;  fill: #f2b53a; }
+    21%  { opacity: .62; fill: #dd8f25; }
+    30%  { opacity: 1;   fill: #f9d060; }
+    44%  { opacity: .78; fill: #e8a02d; }
+    52%  { opacity: .45; fill: #d4831f; }
+    57%  { opacity: .95; fill: #f6c24c; }
+    71%  { opacity: .7;  fill: #e39a2a; }
+    83%  { opacity: 1;   fill: #fad566; }
+    91%  { opacity: .66; fill: #df9226; }
+    100% { opacity: 1;   fill: #f6c24c; }
+  }
+  @keyframes halo {
+    0%   { opacity: .55; transform: scale(1); }
+    7%   { opacity: .15; }
+    12%  { opacity: .45; }
+    21%  { opacity: .2; }
+    30%  { opacity: .65; transform: scale(1.08); }
+    44%  { opacity: .35; }
+    52%  { opacity: .1;  transform: scale(.95); }
+    57%  { opacity: .5; }
+    71%  { opacity: .28; }
+    83%  { opacity: .7;  transform: scale(1.1); }
+    91%  { opacity: .22; }
+    100% { opacity: .55; transform: scale(1); }
   }
   @keyframes flame-fill {
-    0%, 100% { fill: #f2b53a; }
-    22% { fill: #e9a22d; }
-    40% { fill: #f6c24c; }
-    63% { fill: #e39a2a; }
-    81% { fill: #f4bb44; }
+    0%, 100% { fill: #f6c24c; }
+    15% { fill: #d98a22; }
+    32% { fill: #f9d060; }
+    51% { fill: #d4831f; }
+    66% { fill: #f4bb44; }
+    84% { fill: #dd8f25; }
   }
   @keyframes wave {
     0%, 100% { transform: rotate(0deg); }
