@@ -6,9 +6,18 @@ export type Change = { action: Action; item: Item; reason?: string; resolve?: "c
 
 export type ReadCurrent = (item: Item) => Promise<unknown>;
 
+export const DIRECTORY = { directory: true };
+
+const directoryConflict = (item: Item): Change => ({
+  action: "conflict",
+  item,
+  reason: "is a directory not created by smial; rename or remove it manually",
+});
+
 async function forDesired(item: Item, manifest: Manifest, readCurrent: ReadCurrent): Promise<Change> {
   const recorded = manifest.items[itemId(item)];
   const current = await readCurrent(item);
+  if (current === DIRECTORY) return directoryConflict(item);
   const wanted = hashOf(item.value);
   if (current !== undefined && hashOf(current) === wanted) return { action: recorded ? "unchanged" : "adopt", item };
   if (!recorded) {
@@ -21,6 +30,7 @@ async function forDesired(item: Item, manifest: Manifest, readCurrent: ReadCurre
 
 async function forStale(item: Item, hash: string, readCurrent: ReadCurrent): Promise<Change> {
   const current = await readCurrent(item);
+  if (current === DIRECTORY) return directoryConflict(item);
   if (current === undefined || hashOf(current) === hash) return { action: "remove", item };
   return { action: "conflict", item, reason: "edited manually", resolve: "remove" };
 }

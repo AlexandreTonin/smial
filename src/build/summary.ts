@@ -29,7 +29,10 @@ export function formatSummary(result: BuildResult, home: string): string {
     for (const loss of losses) lines.push(`  loss: ${loss.target} ${loss.item}: ${loss.result} (${loss.reason})`);
     for (const warning of warnings) lines.push(`  warning: ${warning}`);
   }
-  if (result.conflicts.length) lines.push("conflicts found; nothing was written (use --force to overwrite)");
+  if (result.conflicts.length) {
+    const hint = result.conflicts.some(({ resolve }) => resolve) ? " (use --force to overwrite)" : "";
+    lines.push(`conflicts found; nothing was written${hint}`);
+  }
   else if (!result.written) lines.push("dry run; nothing was written");
   return `${lines.join("\n")}\n`;
 }

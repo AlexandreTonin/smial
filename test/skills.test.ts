@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { lstat, mkdir, readlink } from "node:fs/promises";
+import { lstat, mkdir, readlink, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "../src/build";
+import { formatSummary } from "../src/build/summary";
 import { SmialfileError } from "../src/smialfile/errors";
 import { useSandbox } from "./helpers/sandbox";
 
@@ -50,8 +51,34 @@ describe("H05 skills in Claude Code", () => {
     await sandbox.write(join(env.project, "Smialfile"), smialfile);
     const result = await build(env, { scope: "project" });
     expect(result.written).toBe(false);
-    expect(result.conflicts.map(({ reason }) => reason)).toEqual(["exists and was not created by smial"]);
+    expect(result.conflicts.map(({ reason }) => reason)).toEqual(["is a directory not created by smial; rename or remove it manually"]);
     expect((await lstat(join(env.project, ".claude", "skills", "commit"))).isDirectory()).toBe(true);
+  });
+
+  test("--force does not replace a manual skill folder and writes nothing", async () => {
+    await sandbox.write(join(env.project, "AGENTS.md"), "");
+    await sandbox.write(join(env.project, "skills", "commit", "SKILL.md"), "");
+    await sandbox.write(join(env.project, ".claude", "skills", "commit", "SKILL.md"), "manual");
+    await sandbox.write(join(env.project, "Smialfile"), `${smialfile}instructions: ./AGENTS.md\n`);
+    const result = await build(env, { scope: "project", force: true });
+    expect(result.written).toBe(false);
+    expect(result.conflicts.map(({ reason }) => reason)).toEqual(["is a directory not created by smial; rename or remove it manually"]);
+    expect(await Bun.file(join(env.project, ".claude", "skills", "commit", "SKILL.md")).text()).toBe("manual");
+    expect(await Bun.file(join(env.project, "CLAUDE.md")).exists()).toBe(false);
+    expect(formatSummary(result, env.home)).toEndWith("conflicts found; nothing was written\n");
+  });
+
+  test("--force does not delete a folder that replaced a generated skill link", async () => {
+    await sandbox.write(join(env.project, "skills", "commit", "SKILL.md"), "");
+    await sandbox.write(join(env.project, "Smialfile"), smialfile);
+    await build(env, { scope: "project" });
+    const link = join(env.project, ".claude", "skills", "commit");
+    await rm(link);
+    await sandbox.write(join(link, "SKILL.md"), "manual");
+    await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code]\n");
+    const result = await build(env, { scope: "project", force: true });
+    expect(result.written).toBe(false);
+    expect(await Bun.file(join(link, "SKILL.md")).text()).toBe("manual");
   });
 
   test("removing a skill from the Smialfile removes its link", async () => {

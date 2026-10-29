@@ -2,6 +2,7 @@ import { lstat, readFile, readlink } from "node:fs/promises";
 import { hashOf, type Item } from "../items";
 import { getAt, readJson } from "./json-file";
 import { readBlock } from "./markdown";
+import { DIRECTORY } from "./reconcile";
 
 const NOT_A_LINK = { notALink: true };
 
@@ -14,6 +15,7 @@ export async function readCurrent(item: Item): Promise<unknown> {
     case "link": {
       const stat = await lstat(item.file).catch(() => undefined);
       if (!stat) return undefined;
+      if (stat.isDirectory()) return DIRECTORY;
       return stat.isSymbolicLink() ? readlink(item.file) : NOT_A_LINK;
     }
     case "json":
