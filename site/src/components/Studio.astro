@@ -1,0 +1,107 @@
+---
+type Src = { html: string; key?: string };
+
+const k = (name: string) => `<span class="k">${name}</span>`;
+const s = (text: string) => `<span class="s">${text}</span>`;
+
+const source: Src[] = [
+  { html: `${k("version:")} 1` },
+  { html: `${k("targets:")} [claude-code]` },
+  { html: `${k("instructions:")} ./AGENTS.md`, key: "instructions" },
+  { html: `${k("skills:")} [./skills/commit-changes]`, key: "skills" },
+  { html: `${k("secrets:")} [DOCS_TOKEN]`, key: "mcp" },
+  { html: `${k("mcp:")}`, key: "mcp" },
+  { html: `  ${k("docs:")}`, key: "mcp" },
+  { html: `    ${k("command:")} node`, key: "mcp" },
+  { html: `    ${k("args:")} [./mcp/docs.js]`, key: "mcp" },
+  { html: `    ${k("env:")} { ${k("DOCS_TOKEN:")} ${s('"${DOCS_TOKEN}"')} }`, key: "mcp" },
+  { html: `${k("permissions:")}`, key: "permissions" },
+  { html: `  ${k("allow:")} [${s('"shell(npm test)"')}, ${s('"web(nodejs.org)"')}]`, key: "permissions" },
+  { html: `  ${k("ask:")}   [${s('"shell(git push *)"')}]`, key: "permissions" },
+  { html: `  ${k("deny:")}  [${s('"read(.env)"')}]`, key: "permissions" },
+];
+
+const outputs = [
+  { key: "instructions", file: "CLAUDE.md", kind: "bloco", body: "<!-- smial:begin -->\n@AGENTS.md\n<!-- smial:end -->" },
+  { key: "skills", file: ".claude/skills/commit-changes", kind: "link", body: "-> ../../skills/commit-changes" },
+  { key: "mcp", file: ".mcp.json", kind: "mcpServers.docs", body: '"docs": {\n  "type": "stdio",\n  "command": "node",\n  "args": ["./mcp/docs.js"],\n  "env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }\n}' },
+  { key: "permissions", file: ".claude/settings.json", kind: "permissions", body: '"allow": ["Bash(npm test)", "WebFetch(domain:nodejs.org)"],\n"ask":   ["Bash(git push *)"],\n"deny":  ["Read(.env)"]' },
+];
+---
+
+<div class="studio" data-studio>
+  <div class="chrome">
+    <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span class="path">~/todo-api</span>
+    <div class="agents" role="group" aria-label="Agente de destino">
+      <button type="button" aria-pressed="true" data-agent="claude"><span class="dot"></span>Claude Code</button>
+      <button type="button" aria-pressed="false" data-agent="antigravity"><span class="dot off"></span>Antigravity</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="src">
+      <div class="head">Smialfile</div>
+      <ol>
+        {source.map((line) => <li data-key={line.key} tabindex={line.key ? 0 : undefined} set:html={line.html} />)}
+      </ol>
+    </div>
+    <div class="out">
+      <div class="head">gerado por smial build</div>
+      {outputs.map((o) => (
+        <div class="file" data-key={o.key}>
+          <header><span>{o.file}</span><span>{o.kind}</span></header>
+          <pre><code>{o.body}</code></pre>
+        </div>
+      ))}
+      <div class="soon" hidden data-soon>
+        <div>
+          <span class="dot off"></span>
+          <p>O build para o Antigravity está em desenvolvimento. O mesmo Smialfile vai gerar <code>.agents/skills/</code>, <code>.agents/mcp_config.json</code> e as permissões na sintaxe dele.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Passe o mouse ou toque numa linha do Smialfile para ver o que ela gera.</span>
+    <span>Caminhos relativos ao projeto: tudo pode ir para o git.</span>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-studio]").forEach((studio) => {
+    const lines = [...studio.querySelectorAll<HTMLElement>("li[data-key]")];
+    const files = [...studio.querySelectorAll<HTMLElement>(".file")];
+    const out = studio.querySelector<HTMLElement>(".out")!;
+    const soon = studio.querySelector<HTMLElement>("[data-soon]")!;
+    const keys = [...new Set(lines.map((line) => line.dataset.key!))];
+    let touched = false;
+    let cycle = 0;
+
+    const show = (key: string | null) => {
+      out.classList.toggle("focus", key !== null);
+      for (const line of lines) line.classList.toggle("on", line.dataset.key === key);
+      for (const file of files) file.classList.toggle("on", file.dataset.key === key);
+    };
+
+    for (const line of lines) {
+      const pick = () => { touched = true; show(line.dataset.key!); };
+      line.addEventListener("mouseenter", pick);
+      line.addEventListener("focus", pick);
+      line.addEventListener("click", pick);
+    }
+    studio.querySelector(".src")!.addEventListener("mouseleave", () => show(null));
+
+    studio.querySelectorAll<HTMLButtonElement>("[data-agent]").forEach((button, _, all) => {
+      button.addEventListener("click", () => {
+        all.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+        soon.hidden = button.dataset.agent !== "antigravity";
+      });
+    });
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => {
+      if (touched) return clearInterval(timer);
+      show(keys[cycle++ % keys.length]!);
+    }, 2200);
+  });
+</script>

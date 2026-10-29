@@ -1,0 +1,54 @@
+---
+const stages = ["load", "inherit", "adapter", "reconcile", "apply"];
+---
+
+<figure class="fig" style="margin:0">
+  <div class="cap"><span>Fig. 1, fluxo do smial build</span><span>o tracejado ainda não existe</span></div>
+  <div class="canvas">
+    <svg viewBox="0 0 1100 420" role="img" aria-label="O Smialfile pessoal e o do projeto entram no smial build, que passa por load, inherit, adapter, reconcile e apply e gera a configuração do Claude Code; a saída para o Antigravity e o smial doctor ainda não existem.">
+      <path class="wire" d="M196 130 C260 130 260 200 330 200" />
+      <path class="wire" d="M196 270 C260 270 260 200 330 200" />
+      <path class="flow" d="M196 130 C260 130 260 200 330 200" />
+      <path class="flow" d="M196 270 C260 270 260 200 330 200" />
+
+      <rect class="box" x="40" y="96" width="156" height="68" rx="10" />
+      <text x="60" y="126">Smialfile</text>
+      <text class="mono dim" x="60" y="148">~/.smial (pessoal)</text>
+      <rect class="box" x="40" y="236" width="156" height="68" rx="10" />
+      <text x="60" y="266">Smialfile</text>
+      <text class="mono dim" x="60" y="288">./ (projeto, from:)</text>
+
+      <rect class="box core" x="330" y="130" width="440" height="140" rx="14" />
+      <text x="354" y="164" style="font-weight:600">smial build</text>
+      {stages.map((stage, i) => (
+        <Fragment>
+          <rect class="stage" x={354 + i * 82} y="190" width="72" height="54" rx="8" />
+          <text class="mono" x={390 + i * 82} y="222" text-anchor="middle">{stage}</text>
+        </Fragment>
+      ))}
+
+      <path class="wire" d="M770 170 C830 170 830 110 890 110" />
+      <path class="flow" d="M770 170 C830 170 830 110 890 110" />
+      <path class="wire" d="M770 230 C830 230 830 290 890 290" />
+      <path class="flow soon" d="M770 230 C830 230 830 290 890 290" />
+
+      <rect class="box" x="890" y="70" width="180" height="80" rx="10" />
+      <circle class="ok" cx="912" cy="98" r="5" />
+      <text x="926" y="104">Claude Code</text>
+      <text class="mono dim" x="912" y="130">CLAUDE.md .mcp.json …</text>
+      <rect class="box ghost" x="890" y="250" width="180" height="80" rx="10" />
+      <circle class="wait" cx="912" cy="278" r="5" />
+      <text x="926" y="284" class="dim">Antigravity</text>
+      <text class="mono dim" x="912" y="310">.agents/ …</text>
+
+      <path class="wire" d="M550 270 V340" style="stroke-dasharray:4 4" />
+      <rect class="box ghost" x="470" y="340" width="160" height="56" rx="10" />
+      <text x="550" y="374" class="mono dim" text-anchor="middle">smial doctor</text>
+    </svg>
+  </div>
+  <div class="legend">
+    <div><h3><span class="dot"></span>load e inherit</h3><p>Leem os dois Smialfiles, validam e aplicam o <code>from:</code>. Um erro aqui para tudo antes de qualquer escrita.</p></div>
+    <div><h3><span class="dot"></span>adapter</h3><p>Traduz o modelo comum para cada agente: nomes de ferramentas, sintaxe de permissão e local dos arquivos.</p></div>
+    <div><h3><span class="dot"></span>reconcile e apply</h3><p>Comparam com o manifesto e com o disco, acusam conflito e só então gravam.</p></div>
+  </div>
+</figure>
