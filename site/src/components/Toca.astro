@@ -4,11 +4,22 @@ import interior from "../assets/toca/interior.txt?raw";
 import leaf from "../assets/toca/leaf.txt?raw";
 import smoke from "../assets/toca/smoke.txt?raw";
 import grass from "../assets/toca/grass.json";
+import figure from "../assets/toca/figure.txt?raw";
+import arm from "../assets/toca/arm.txt?raw";
 ---
 
 <svg class="art toca" viewBox="0 0 1024 1024" role="img" aria-label="Desenho em nanquim de uma toca redonda numa colina, com chaminé e caminho de pedras" data-toca>
   <circle class="window-glow" cx="720" cy="600" r="44" />
   <path class="ink" d={interior} />
+  <g class="room">
+    <path class="room-light" d="M360 760 A152 152 0 0 1 664 760 Z" />
+    <g class="dweller">
+      <path class="ink" d={figure} />
+      <path class="ink arm" d={arm} />
+      <circle class="eye" cx="516" cy="632" r="3.2" />
+      <circle class="eye" cx="533" cy="632" r="3.2" />
+    </g>
+  </g>
   <g class="leaf">
     <path class="leaf-board" d="M336 760 A176 176 0 0 1 688 760 Z" />
     <path class="ink" d={leaf} />
@@ -29,6 +40,13 @@ import grass from "../assets/toca/grass.json";
   .leaf { transform-box: view-box; transform-origin: 336px 760px; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
   .toca:hover .leaf, .toca.open .leaf { transform: scaleX(0.14); transition-timing-function: cubic-bezier(.2, .8, .3, 1); }
   .smoke.late { opacity: 0; }
+  .room { opacity: 0; transition: opacity .25s; }
+  .room-light { fill: #f2b53a; }
+  .eye { fill: #fff6dc; }
+  .dweller { transform: translateY(46px); transition: transform .45s cubic-bezier(.3, 1.5, .5, 1) .12s; }
+  .arm { transform-box: view-box; transform-origin: 554px 686px; }
+  .toca:hover .room, .toca.open .room { opacity: 1; transition-delay: .1s; }
+  .toca:hover .dweller, .toca.open .dweller { transform: translateY(0); }
   .blade { transform-box: view-box; }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -36,10 +54,11 @@ import grass from "../assets/toca/grass.json";
     .smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: rise 5.2s ease-in-out infinite; }
     .smoke.late { animation-delay: -2.6s; }
     .blade { animation: wind 3.6s ease-in-out infinite; }
+    .toca:hover .arm, .toca.open .arm { animation: wave .55s ease-in-out .5s 3; }
   }
   @media (prefers-reduced-motion: reduce) {
     .window-glow { opacity: 1; }
-    .leaf { transition: none; }
+    .leaf, .room, .dweller { transition: none; }
   }
 
   @keyframes light {
@@ -48,6 +67,11 @@ import grass from "../assets/toca/grass.json";
     40% { opacity: .35; }
     55% { opacity: 1; }
     100% { opacity: 1; }
+  }
+  @keyframes wave {
+    0%, 100% { transform: rotate(0deg); }
+    35% { transform: rotate(-28deg); }
+    70% { transform: rotate(12deg); }
   }
   @keyframes wind {
     0%, 100% { transform: rotate(0deg); }
