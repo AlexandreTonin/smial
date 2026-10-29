@@ -12,12 +12,16 @@ import arm from "../assets/toca/arm.txt?raw";
   <circle class="window-glow" cx="720" cy="600" r="44" />
   <path class="ink" d={interior} />
   <g class="room">
-    <path class="room-light" d="M360 760 A152 152 0 0 1 664 760 Z" />
+    <path class="room-light" d="M340 760 A172 172 0 0 1 684 760 Z" />
     <g class="dweller">
+      <g transform="translate(0 -15)">
       <path class="ink" d={figure} />
       <path class="ink arm" d={arm} />
-      <circle class="eye" cx="516" cy="632" r="3.2" />
-      <circle class="eye" cx="533" cy="632" r="3.2" />
+      <circle class="eye" cx="516" cy="636" r="3" />
+      <circle class="eye" cx="534" cy="636" r="3" />
+      <circle class="eye" cx="524" cy="690" r="3.2" />
+      <circle class="eye" cx="524" cy="706" r="3.2" />
+      </g>
     </g>
   </g>
   <g class="leaf">
@@ -44,7 +48,7 @@ import arm from "../assets/toca/arm.txt?raw";
   .room-light { fill: #f2b53a; }
   .eye { fill: #fff6dc; }
   .dweller { transform: translateY(46px); transition: transform .45s cubic-bezier(.3, 1.5, .5, 1) .12s; }
-  .arm { transform-box: view-box; transform-origin: 554px 686px; }
+  .arm { transform-box: view-box; transform-origin: 550px 682px; }
   .toca:hover .room, .toca.open .room { opacity: 1; transition-delay: .1s; }
   .toca:hover .dweller, .toca.open .dweller { transform: translateY(0); }
   .blade { transform-box: view-box; }
