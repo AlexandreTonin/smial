@@ -1,0 +1,235 @@
+---
+import "../styles/global.css";
+import FileTabs from "../components/FileTabs.astro";
+import Terminal from "../components/Terminal.astro";
+
+const smialfile = [
+  `<span class="k">version:</span> 1`,
+  `<span class="k">targets:</span> [claude-code]`,
+  `<span class="k">instructions:</span> ./AGENTS.md`,
+  `<span class="k">skills:</span> [./skills/commit-changes]`,
+  `<span class="k">secrets:</span> [DOCS_TOKEN]`,
+  `<span class="k">mcp:</span>`,
+  `  <span class="k">docs:</span>`,
+  `    <span class="k">command:</span> node`,
+  `    <span class="k">args:</span> [./mcp/docs.js]`,
+  `    <span class="k">env:</span> { <span class="k">DOCS_TOKEN:</span> <span class="s">"\${DOCS_TOKEN}"</span> }`,
+  `<span class="k">permissions:</span>`,
+  `  <span class="k">allow:</span> [<span class="s">"shell(npm test)"</span>, <span class="s">"web(nodejs.org)"</span>]`,
+  `  <span class="k">ask:</span>   [<span class="s">"shell(git push *)"</span>]`,
+  `  <span class="k">deny:</span>  [<span class="s">"read(.env)"</span>]`,
+].join("\n");
+
+const install = [
+  { text: "Clone o repositório. Ele ainda é privado; o acesso é liberado sob pedido.", cmd: "git clone git@github.com:AlexandreTonin/smial.git" },
+  { text: "Compile o binário. Precisa do Bun e roda em macOS e Linux.", cmd: "cd smial && bun install && bun run build" },
+  { text: "Coloque o binário num diretório do PATH.", cmd: "cp dist/smial ~/.local/bin/" },
+  { text: "Escreva um Smialfile na raiz do projeto e veja o que seria gerado, sem gravar nada.", cmd: "smial build --dry-run" },
+];
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>smial</title>
+    <meta name="description" content="O Smialfile descreve o ambiente de um agente de IA de programação. O smial gera a configuração nativa do Claude Code e do Antigravity e confere se o ambiente funciona." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" />
+  </head>
+  <body>
+    <div class="page">
+      <nav class="top" aria-label="Principal">
+        <a class="mark" href="/">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--door)" /><circle cx="16" cy="16" r="11" fill="none" stroke="var(--brass)" stroke-width="1.5" /><circle cx="16" cy="16" r="2.2" fill="var(--knob)" /></svg>
+          smial
+        </a>
+        <ul>
+          <li><a href="#problema">Problema</a></li>
+          <li><a href="#na-pratica">Na prática</a></li>
+          <li><a href="#comandos">Comandos</a></li>
+          <li><a href="#seguranca">Segurança</a></li>
+          <li><a href="#comparacao">Comparação</a></li>
+          <li><a href="#instalar">Instalar</a></li>
+        </ul>
+      </nav>
+
+      <main>
+        <section class="hero">
+          <h1>O ambiente do seu agente, em um arquivo.</h1>
+          <p class="lede">O Smialfile descreve instruções, skills, servidores MCP, hooks e permissões. O smial gera a configuração nativa do Claude Code e do Antigravity e confere se o ambiente funciona.</p>
+          <p class="state"><span class="badge soon">em desenvolvimento</span> <span>Já funciona: <strong>smial build</strong> para o Claude Code.</span></p>
+          <div class="actions">
+            <a class="btn primary" href="#instalar">Instalar a partir do código</a>
+            <a class="btn secondary" href="#na-pratica">Ver um build</a>
+          </div>
+        </section>
+
+        <div class="example" id="exemplo">
+          <div class="door">
+            <div class="name">Smialfile</div>
+            <pre><code set:html={smialfile} /></pre>
+          </div>
+          <FileTabs />
+        </div>
+
+        <section class="block" id="problema">
+          <header>
+            <h2>Cada agente guarda a configuração do seu jeito</h2>
+            <p>Instruções, skills, MCP, hooks e permissões existem no Claude Code e no Antigravity, mas em arquivos, nomes e sintaxes diferentes. Trocar de agente, de máquina ou de pessoa significa refazer tudo à mão.</p>
+          </header>
+          <div class="contrast">
+            <table>
+              <thead><tr><th>Você quer</th><th>Claude Code</th><th>Antigravity</th></tr></thead>
+              <tbody>
+                <tr><td>Liberar <code>npm test</code></td><td><code>Bash(npm test)</code></td><td><code>command(npm test)</code></td></tr>
+                <tr><td>Liberar leitura de um site</td><td><code>WebFetch(domain:nodejs.org)</code></td><td><code>read_url(nodejs.org)</code></td></tr>
+                <tr><td>Servidores MCP do projeto</td><td><code>.mcp.json</code></td><td><code>.agents/mcp_config.json</code></td></tr>
+                <tr><td>Skills do projeto</td><td><code>.claude/skills/</code></td><td><code>.agents/skills/</code></td></tr>
+                <tr><td>Hook antes de uma ferramenta</td><td><code>PreToolUse</code>, entrada em snake_case</td><td><code>PreToolUse</code>, entrada em camelCase e outra resposta</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="silent">
+            <h3>E a configuração pode estar certa enquanto o ambiente não está</h3>
+            <p>Um hook aponta para um script que não existe. Um servidor MCP não sobe porque falta o token. Um serviço local está fora do ar. O agente abre do mesmo jeito, só que sem a ferramenta ou a regra que você acha que está ativa.</p>
+          </div>
+        </section>
+
+        <section class="block" id="na-pratica">
+          <header>
+            <h2>Um build, um conflito</h2>
+            <p>O smial grava só o que o Smialfile pede e registra o que gerou. Se alguém mudar à mão um item gerado, o próximo build para e mostra onde.</p>
+          </header>
+          <Terminal />
+        </section>
+
+        <section class="block" id="comandos">
+          <header>
+            <h2>Comandos</h2>
+          </header>
+          <div class="commands">
+            <article class="command">
+              <div class="head"><h3>smial build</h3><span class="badge ready">disponível para o Claude Code</span></div>
+              <p>Gera a configuração nativa de cada agente a partir do Smialfile. Mescla com o que já existe, mostra o plano com <code>--dry-run</code> e lista o que não tem equivalente no destino.</p>
+            </article>
+            <article class="command">
+              <div class="head"><h3>smial doctor</h3><span class="badge soon">em breve</span></div>
+              <p>Testa o ambiente em execução: programas e versões declarados, serviços com healthcheck, conexão com cada servidor MCP, scripts de hook e segredos presentes.</p>
+            </article>
+            <article class="command">
+              <div class="head"><h3>smial run</h3><span class="badge soon">em breve</span></div>
+              <p>Faz o build e o doctor e abre o agente com os segredos no processo. Se o doctor encontrar um problema, o agente não abre.</p>
+            </article>
+            <article class="command">
+              <div class="head"><h3>smial import</h3><span class="badge soon">em breve</span></div>
+              <p>Lê a configuração que você já tem e escreve um Smialfile. O que não tiver tradução vai para um bloco <code>native</code> e não se perde.</p>
+            </article>
+          </div>
+          <p class="aside">Também disponível: <code>smial schema</code> imprime o JSON Schema do Smialfile, para o editor completar e validar enquanto você digita.</p>
+        </section>
+
+        <section class="block" id="seguranca">
+          <header>
+            <h2>O build não apaga o que você escreveu</h2>
+          </header>
+          <dl class="rules">
+            <div>
+              <dt>Só mexe no que gerou</dt>
+              <dd>Cada item gerado fica num manifesto em <code>~/.smial/state</code>. Linhas suas no <code>CLAUDE.md</code> e permissões que você incluiu à mão ficam onde estão.</dd>
+            </div>
+            <div>
+              <dt>Conflito não grava nada</dt>
+              <dd>Se um item gerado foi editado, o build mostra o conflito e sai sem escrever. <code>--force</code> sobrescreve, mas nunca apaga uma pasta que o smial não criou.</dd>
+            </div>
+            <div>
+              <dt>O plano vem antes</dt>
+              <dd><code>--dry-run</code> lista cada arquivo e cada chave que mudaria. <code>--json</code> entrega o mesmo resumo para scripts.</dd>
+            </div>
+            <div>
+              <dt>Segredos ficam fora do disco</dt>
+              <dd>O Smialfile declara só o nome. Nos arquivos gerados fica <code>{"${DOCS_TOKEN}"}</code>, e o valor vem do ambiente.</dd>
+            </div>
+            <div>
+              <dt>Erro aparece antes da escrita</dt>
+              <dd>
+                O Smialfile é validado inteiro antes de qualquer arquivo ser tocado.
+                <pre class="mini"><code>Smialfile: unknown field `skill`; did you mean `skills`?</code></pre>
+              </dd>
+            </div>
+            <div>
+              <dt>Permissão nunca fica mais aberta</dt>
+              <dd>Quando uma regra não tem tradução exata no destino, ela é omitida ou fica mais restrita, e o caso aparece no relatório de perda.</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="block" id="comparacao">
+          <header>
+            <h2>Outras ferramentas</h2>
+            <p>amtiYo/agents e o APM sincronizam instruções, skills e MCP entre vários agentes. O smial atende menos agentes e cobre também hooks, permissões, dependências e o teste do ambiente.</p>
+          </header>
+          <div class="contrast">
+            <table>
+              <thead><tr><th></th><th>smial</th><th>amtiYo/agents</th><th>APM</th></tr></thead>
+              <tbody>
+                <tr><td>Instruções, skills e MCP</td><td class="cell yes">sim</td><td class="cell yes">sim</td><td class="cell yes">sim</td></tr>
+                <tr><td>Permissões</td><td class="cell yes">sim</td><td class="cell no">não</td><td class="cell no">não</td></tr>
+                <tr><td>Hooks portáveis</td><td class="cell part">em breve</td><td class="cell no">não</td><td class="cell no">não</td></tr>
+                <tr><td>Programas e serviços declarados</td><td class="cell part">em breve</td><td class="cell no">não</td><td class="cell no">não</td></tr>
+                <tr><td>Teste do ambiente em execução</td><td class="cell part">em breve</td><td class="cell part">servidores MCP</td><td class="cell no">não</td></tr>
+                <tr><td>Lockfile de versões</td><td class="cell no">não</td><td class="cell no">não</td><td class="cell yes">sim</td></tr>
+                <tr><td>Agentes atendidos</td><td class="cell">2</td><td class="cell">18</td><td class="cell">9</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="block" id="instalar">
+          <header>
+            <h2>Instalar</h2>
+            <p>Ainda não há pacote publicado. Por enquanto, o smial é compilado a partir do código.</p>
+          </header>
+          <ol class="steps">
+            {install.map((step) => (
+              <li>
+                <p>{step.text}</p>
+                <div class="copyable">
+                  <pre><code>{step.cmd}</code></pre>
+                  <button type="button" class="copy">Copiar</button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
+
+      <footer class="end">
+        <span>smial está em desenvolvimento. Funciona em macOS e Linux.</span>
+        <a href="#">Voltar ao topo</a>
+      </footer>
+    </div>
+
+    <script>
+      document.querySelectorAll<HTMLButtonElement>(".copy").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const code = button.previousElementSibling as HTMLElement;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            button.textContent = "Copiado";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            getSelection()?.removeAllRanges();
+            getSelection()?.addRange(range);
+            button.textContent = "Selecionado";
+          }
+          setTimeout(() => (button.textContent = "Copiar"), 1600);
+        });
+      });
+    </script>
+  </body>
+</html>

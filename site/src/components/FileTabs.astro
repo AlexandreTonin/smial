@@ -1,0 +1,95 @@
+---
+const files = [
+  {
+    id: "claude-md",
+    name: "CLAUDE.md",
+    body: "<!-- smial:begin -->\n@AGENTS.md\n<!-- smial:end -->",
+  },
+  {
+    id: "skills",
+    name: ".claude/skills/",
+    body: "commit-changes -> ../../skills/commit-changes",
+  },
+  {
+    id: "mcp",
+    name: ".mcp.json",
+    body: `{
+  "mcpServers": {
+    "docs": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "./mcp/docs.js"
+      ],
+      "env": {
+        "DOCS_TOKEN": "\${DOCS_TOKEN}"
+      }
+    }
+  }
+}`,
+  },
+  {
+    id: "settings",
+    name: ".claude/settings.json",
+    body: `{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "WebFetch(domain:nodejs.org)"
+    ],
+    "ask": [
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Read(.env)"
+    ]
+  }
+}`,
+  },
+];
+---
+
+<div class="files" data-tabs>
+  <div class="tabs" role="tablist" aria-label="Arquivos gerados">
+    {files.map((file, index) => (
+      <button type="button" role="tab" id={`tab-${file.id}`} aria-controls={`panel-${file.id}`} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1}>
+        {file.name}
+      </button>
+    ))}
+    <button type="button" role="tab" id="tab-antigravity" aria-controls="panel-antigravity" aria-selected="false" tabindex="-1">.agents/</button>
+  </div>
+  {files.map((file, index) => (
+    <div class="panel" role="tabpanel" id={`panel-${file.id}`} aria-labelledby={`tab-${file.id}`} hidden={index !== 0}>
+      <pre><code>{file.body}</code></pre>
+    </div>
+  ))}
+  <div class="panel" role="tabpanel" id="panel-antigravity" aria-labelledby="tab-antigravity" hidden>
+    <p class="note"><span class="badge soon">em breve</span></p>
+    <p class="note" style="margin-top:12px">Com <code>antigravity</code> em <code>targets</code>, o mesmo build vai gerar <code>.agents/skills/</code>, <code>.agents/mcp_config.json</code> e as regras de permissão na sintaxe do Antigravity. O <code>AGENTS.md</code> ele já lê direto.</p>
+  </div>
+  <p class="foot">Gerado por <code>smial build</code>. Os caminhos são relativos ao projeto, então tudo pode ir para o git.</p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-tabs]").forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement) => {
+      for (const other of tabs) {
+        const active = other === tab;
+        other.setAttribute("aria-selected", String(active));
+        other.tabIndex = active ? 0 : -1;
+        root.querySelector<HTMLElement>(`#${other.getAttribute("aria-controls")}`)!.hidden = !active;
+      }
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (event) => {
+        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        const next = tabs[(index + step + tabs.length) % tabs.length]!;
+        select(next);
+        next.focus();
+      });
+    });
+  });
+</script>

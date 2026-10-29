@@ -1,0 +1,107 @@
+---
+type Line = { text: string; tone?: "add" | "upd" | "conf" | "dim" };
+type Step = { cmd: string; out: Line[] };
+
+const steps: Step[] = [
+  {
+    cmd: "smial build",
+    out: [
+      { text: "project:" },
+      { text: "  ~/todo-api/CLAUDE.md" },
+      { text: "    + smial block", tone: "add" },
+      { text: "  ~/todo-api/.claude/skills/commit-changes" },
+      { text: "    + link to ../../skills/commit-changes", tone: "add" },
+      { text: "  ~/todo-api/.mcp.json" },
+      { text: "    + mcpServers.docs", tone: "add" },
+      { text: "  ~/todo-api/.claude/settings.json" },
+      { text: '    + permissions.allow "Bash(npm test)"', tone: "add" },
+      { text: '    + permissions.allow "WebFetch(domain:nodejs.org)"', tone: "add" },
+      { text: '    + permissions.ask "Bash(git push *)"', tone: "add" },
+      { text: '    + permissions.deny "Read(.env)"', tone: "add" },
+    ],
+  },
+  { cmd: "smial build", out: [{ text: "project:" }, { text: "  nothing to do", tone: "dim" }] },
+  { cmd: "sed -i 's/node/deno/' .mcp.json", out: [] },
+  {
+    cmd: "smial build",
+    out: [
+      { text: "project:" },
+      { text: "  ~/todo-api/.mcp.json" },
+      { text: "    ! mcpServers.docs (edited manually)", tone: "conf" },
+      { text: "conflicts found; nothing was written (use --force to overwrite)", tone: "conf" },
+    ],
+  },
+  {
+    cmd: "smial build --force",
+    out: [{ text: "project:" }, { text: "  ~/todo-api/.mcp.json" }, { text: "    ~ mcpServers.docs", tone: "upd" }],
+  },
+];
+---
+
+<div class="term" data-terminal data-steps={JSON.stringify(steps)}>
+  <div class="bar">
+    <span>~/todo-api</span>
+    <button type="button" data-replay>Repetir</button>
+  </div>
+  <pre><code data-screen>{steps.map((step, index) => <Fragment>{index > 0 && "\n"}<span class="p">$ </span><span class="cmdline">{step.cmd}</span>{"\n"}{step.out.map((line) => <Fragment><span class={line.tone}>{line.text}</span>{"\n"}</Fragment>)}</Fragment>)}</code></pre>
+</div>
+
+<script>
+  type Line = { text: string; tone?: string };
+  type Step = { cmd: string; out: Line[] };
+
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function span(text: string, className?: string) {
+    const node = document.createElement("span");
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  async function play(screen: HTMLElement, steps: Step[], run: { id: number }, id: number) {
+    screen.replaceChildren();
+    for (const [index, step] of steps.entries()) {
+      if (index > 0) screen.append("\n");
+      screen.append(span("$ ", "p"));
+      const cmd = span("", "cmdline");
+      screen.append(cmd);
+      for (const char of step.cmd) {
+        if (run.id !== id) return;
+        cmd.textContent += char;
+        await wait(38);
+      }
+      await wait(320);
+      screen.append("\n");
+      for (const line of step.out) {
+        if (run.id !== id) return;
+        screen.append(span(line.text, line.tone), "\n");
+        await wait(45);
+      }
+      await wait(900);
+    }
+  }
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  document.querySelectorAll<HTMLElement>("[data-terminal]").forEach((terminal) => {
+    const steps: Step[] = JSON.parse(terminal.dataset.steps ?? "[]");
+    const screen = terminal.querySelector<HTMLElement>("[data-screen]")!;
+    const replay = terminal.querySelector<HTMLButtonElement>("[data-replay]")!;
+    const run = { id: 0 };
+    const start = () => play(screen, steps, run, ++run.id);
+
+    if (reduced) {
+      replay.hidden = true;
+      return;
+    }
+    replay.addEventListener("click", start);
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        start();
+      }
+    }, { threshold: 0.5 });
+    observer.observe(terminal);
+  });
+</script>
