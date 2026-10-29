@@ -3,6 +3,7 @@ import base from "../assets/toca/base.txt?raw";
 import interior from "../assets/toca/interior.txt?raw";
 import leaf from "../assets/toca/leaf.txt?raw";
 import smoke from "../assets/toca/smoke.txt?raw";
+import grass from "../assets/toca/grass.json";
 ---
 
 <svg class="art toca" viewBox="0 0 1024 1024" role="img" aria-label="Desenho em nanquim de uma toca redonda numa colina, com chaminé e caminho de pedras" data-toca>
@@ -13,6 +14,9 @@ import smoke from "../assets/toca/smoke.txt?raw";
     <path class="ink" d={leaf} />
   </g>
   <path class="ink" d={base} />
+  {grass.map((blade) => (
+    <path class="ink blade" d={blade.d} style={`transform-origin: ${blade.x}px ${blade.y + 6}px; animation-delay: ${(blade.x / 1024) * 0.9}s`} />
+  ))}
   <path class="ink smoke" d={smoke} />
   <path class="ink smoke late" d={smoke} />
 </svg>
@@ -25,11 +29,13 @@ import smoke from "../assets/toca/smoke.txt?raw";
   .leaf { transform-box: view-box; transform-origin: 336px 760px; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
   .toca:hover .leaf, .toca.open .leaf { transform: scaleX(0.14); transition-timing-function: cubic-bezier(.2, .8, .3, 1); }
   .smoke.late { opacity: 0; }
+  .blade { transform-box: view-box; }
 
   @media (prefers-reduced-motion: no-preference) {
     .window-glow { animation: light 1.6s ease-out 1.1s forwards; }
     .smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: rise 5.2s ease-in-out infinite; }
     .smoke.late { animation-delay: -2.6s; }
+    .blade { animation: wind 3.6s ease-in-out infinite; }
   }
   @media (prefers-reduced-motion: reduce) {
     .window-glow { opacity: 1; }
@@ -42,6 +48,14 @@ import smoke from "../assets/toca/smoke.txt?raw";
     40% { opacity: .35; }
     55% { opacity: 1; }
     100% { opacity: 1; }
+  }
+  @keyframes wind {
+    0%, 100% { transform: rotate(0deg); }
+    18% { transform: rotate(11deg); }
+    30% { transform: rotate(5deg); }
+    42% { transform: rotate(9deg); }
+    65% { transform: rotate(-2deg); }
+    80% { transform: rotate(1deg); }
   }
   @keyframes rise {
     0% { opacity: 0; transform: translate(0, 24px) scale(.85); }
