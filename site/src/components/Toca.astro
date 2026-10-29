@@ -1,0 +1,58 @@
+---
+import base from "../assets/toca/base.txt?raw";
+import interior from "../assets/toca/interior.txt?raw";
+import leaf from "../assets/toca/leaf.txt?raw";
+import smoke from "../assets/toca/smoke.txt?raw";
+---
+
+<svg class="art toca" viewBox="0 0 1024 1024" role="img" aria-label="Desenho em nanquim de uma toca redonda numa colina, com chaminé e caminho de pedras" data-toca>
+  <circle class="window-glow" cx="720" cy="600" r="44" />
+  <path class="ink" d={interior} />
+  <g class="leaf">
+    <path class="leaf-board" d="M336 760 A176 176 0 0 1 688 760 Z" />
+    <path class="ink" d={leaf} />
+  </g>
+  <path class="ink" d={base} />
+  <path class="ink smoke" d={smoke} />
+  <path class="ink smoke late" d={smoke} />
+</svg>
+
+<style>
+  .toca { overflow: visible; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ink { fill: var(--ink); fill-rule: evenodd; }
+  .leaf-board { fill: var(--bg); }
+  .window-glow { fill: #f2b53a; opacity: 0; }
+  .leaf { transform-box: view-box; transform-origin: 336px 760px; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+  .toca:hover .leaf, .toca.open .leaf { transform: scaleX(0.14); transition-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  .smoke.late { opacity: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .window-glow { animation: light 1.6s ease-out 1.1s forwards; }
+    .smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: rise 5.2s ease-in-out infinite; }
+    .smoke.late { animation-delay: -2.6s; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .window-glow { opacity: 1; }
+    .leaf { transition: none; }
+  }
+
+  @keyframes light {
+    0% { opacity: 0; }
+    30% { opacity: .9; }
+    40% { opacity: .35; }
+    55% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: translate(0, 24px) scale(.85); }
+    20% { opacity: 1; }
+    70% { opacity: .9; }
+    100% { opacity: 0; transform: translate(14px, -70px) scale(1.15); }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<SVGElement>("[data-toca]").forEach((toca) => {
+    toca.addEventListener("click", () => toca.classList.toggle("open"));
+  });
+</script>

@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Diagram from "../components/Diagram.astro";
 import Studio from "../components/Studio.astro";
 import Terminal from "../components/Terminal.astro";
+import Toca from "../components/Toca.astro";
 
 const install = [
   { text: "Clone o repositório. Ele ainda é privado.", cmd: "git clone git@github.com:AlexandreTonin/smial.git" },
@@ -51,7 +52,7 @@ const faq = [
     <main>
       <section class="hero gutter">
         <div class="wrap">
-          <img class="art" src="/brand/smial-logo.svg" alt="Desenho em nanquim de uma toca redonda numa colina, com chaminé e caminho de pedras" width="300" height="300" />
+          <Toca />
           <h1>O ambiente do seu agente, em um arquivo.</h1>
           <p class="lede">Instruções, skills, servidores MCP, hooks e permissões num só Smialfile. O smial gera a configuração nativa de cada agente e confere se o ambiente funciona.</p>
           <div class="cta">
