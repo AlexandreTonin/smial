@@ -1,8 +1,9 @@
 import { basename, dirname, join, relative } from "node:path";
-import type { Item, Loss } from "../items";
+import { itemId, type Item, type Loss } from "../items";
 import { antigravityPaths, type Env, type Scope } from "../paths";
 import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
+import { antigravityRule, type List } from "./antigravity-permissions";
 import { isInside } from "./claude-code";
 
 const TARGET = "antigravity";
@@ -63,10 +64,31 @@ function mcp(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; los
   return { items, losses };
 }
 
+const LISTS: List[] = ["allow", "ask", "deny"];
+
+function permissions(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; losses: Loss[] } {
+  const file = antigravityPaths(scope, env).settings;
+  const items: Item[] = [];
+  const losses: Loss[] = [];
+  for (const list of LISTS) {
+    (smialfile.permissions?.[list] ?? []).forEach((rule, index) => {
+      const loss = (result: string, reason: string) => losses.push({ target: TARGET, item: `permissions.${list}[${index}]`, original: rule, result, reason });
+      if (!file) return loss("ignored", "Antigravity has no project-level permissions file; declare the rule in the user Smialfile");
+      const { rules, exact, reason } = antigravityRule(rule, list, env.home);
+      if (!exact && list === "allow") return loss("omitted", `${reason}; the translation would be more permissive`);
+      if (!exact) loss(`approximated: ${rules.join(", ")}`, `${reason}; the translation is more restrictive`);
+      for (const value of rules) items.push({ kind: "json-entry", file, path: ["permissions", list], value });
+    });
+  }
+  const unique = new Map(items.map((item) => [itemId(item), item]));
+  return { items: [...unique.values()], losses };
+}
+
 export const antigravity: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
+  const rules = permissions(smialfile, scope, env);
   return {
-    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items],
-    losses: servers.losses,
+    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items],
+    losses: [...servers.losses, ...rules.losses],
   };
 };
