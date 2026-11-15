@@ -13,7 +13,7 @@ echo "# Manual" > "$project/CLAUDE.md"
 
 cat > "$HOME/.smial/Smialfile" <<'YAML'
 version: 1
-targets: [claude-code]
+targets: [claude-code, antigravity]
 skills: [./skills/review]
 secrets: [DOCS_TOKEN]
 permissions:
@@ -32,7 +32,17 @@ mcp:
     env: { DOCS_TOKEN: "${DOCS_TOKEN}" }
 permissions:
   allow: ["shell(npm test)"]
+hooks:
+  - event: pre_tool
+    match: [shell]
+    run: ./guard.sh
 YAML
+
+cat > "$project/guard.sh" <<'SH'
+#!/bin/sh
+if grep -q forbidden; then echo '{"decision":"deny","reason":"forbidden"}'; fi
+SH
+chmod +x "$project/guard.sh"
 
 cd "$project"
 smial --version
@@ -47,6 +57,12 @@ check "$project/.mcp.json" '"./mcp/index.js"'
 check "$project/.mcp.json" '"DOCS_TOKEN": "${DOCS_TOKEN}"'
 check "$project/.claude/settings.json" '"Bash(npm test)"'
 check "$project/.claude/settings.json" '"Bash(rm -rf *)"'
+check "$project/.agents/mcp_config.json" '"command": "node"'
+! grep -q DOCS_TOKEN "$project/.agents/mcp_config.json" || fail "secret reference written for Antigravity"
+[ "$(readlink "$project/.agents/skills/commit")" = "../../skills/commit" ] || fail "Antigravity skill link"
+check "$project/.agents/hooks.json" 'smial hook antigravity pre_tool'
+check "$project/.claude/settings.json" 'smial hook claude-code pre_tool'
+check /tmp/first.txt 'loss: antigravity permissions.allow[0] "shell(npm test)": ignored'
 ! grep -rq leaked-value "$HOME" --exclude=first.txt || fail "secret value written to disk"
 
 before=$(find "$HOME" -type f -newer /tmp/first.txt | wc -l)
@@ -58,6 +74,14 @@ after=$(find "$HOME" -type f -newer /tmp/first.txt | wc -l)
 smial build --scope user | tee /tmp/user.txt
 check "$HOME/.claude/settings.json" '"Bash(rm -rf *)"'
 [ "$(readlink "$HOME/.claude/skills/review")" = "$HOME/.smial/skills/review" ] || fail "user skill link"
+
+check "$HOME/.gemini/antigravity-cli/settings.json" '"command(rm -rf)"'
+
+payload='{"toolCall":{"name":"run_command","args":{"CommandLine":"touch forbidden"}},"workspacePaths":["'"$project"'"]}'
+echo "$payload" | smial hook antigravity pre_tool --match shell --on-error deny -- 'sh ./guard.sh' > /tmp/hook.txt
+check /tmp/hook.txt '{"decision":"deny","reason":"forbidden"}'
+echo '{"tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"'"$project"'"}' | smial hook claude-code pre_tool --on-error deny -- 'exit 1' > /tmp/hook.txt
+check /tmp/hook.txt '"permissionDecision":"deny"'
 
 echo "skill: [x]" >> "$project/Smialfile"
 if smial build 2>/tmp/error.txt; then fail "invalid Smialfile accepted"; fi
