@@ -1,3 +1,5 @@
+import { sep } from "node:path";
+import { shellQuote } from "../shell";
 import type { Smialfile, Target } from "../smialfile/schema";
 
 export type Hook = NonNullable<Smialfile["hooks"]>[number];
@@ -44,9 +46,12 @@ export function onError(hook: Hook): "allow" | "deny" {
   return hook.on_error ?? (hook.event === "pre_tool" ? "deny" : "allow");
 }
 
-const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+function portableRun(run: string, project: string | undefined): string {
+  const prefix = `${project}${sep}`;
+  return project && run.startsWith(prefix) ? `./${run.slice(prefix.length)}` : run;
+}
 
-export function hookCommand(target: Target, hook: Hook, match: ToolAction[] | undefined): string {
+export function hookCommand(target: Target, hook: Hook, match: ToolAction[] | undefined, project?: string): string {
   const options = [
     ...(match ? ["--match", match.join(",")] : []),
     "--timeout",
@@ -54,7 +59,7 @@ export function hookCommand(target: Target, hook: Hook, match: ToolAction[] | un
     "--on-error",
     onError(hook),
   ];
-  return ["smial", "hook", target, hook.event, ...options, "--", quote(hook.run)].join(" ");
+  return ["smial", "hook", target, hook.event, ...options, "--", shellQuote(portableRun(hook.run, project))].join(" ");
 }
 
 export const agentTimeout = (hook: Hook) => Math.ceil(hook.timeout ?? 30) + 5;

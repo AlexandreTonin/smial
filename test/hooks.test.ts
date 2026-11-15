@@ -85,7 +85,7 @@ describe("H14 portable hooks", () => {
     await build(env, { scope: "project" });
     await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code, antigravity]\n");
     await build(env, { scope: "project" });
-    expect((await readJson(env.project, ".claude", "settings.json")).hooks).toEqual({ PreToolUse: [], Stop: [] });
-    expect((await readJson(env.project, ".agents", "hooks.json")).smial).toEqual({ PreToolUse: [], Stop: [] });
+    expect((await readJson(env.project, ".claude", "settings.json")).hooks).toEqual({});
+    expect((await readJson(env.project, ".agents", "hooks.json")).smial).toEqual({});
   });
 });

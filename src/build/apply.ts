@@ -29,6 +29,7 @@ function editJson(root: JsonObject, { item, remove }: Edit): void {
   const list = getAt(root, item.path);
   const entries = Array.isArray(list) ? list : [];
   const others = entries.filter((entry) => hashOf(entry) !== hashOf(item.value));
+  if (remove && !others.length) return deleteAt(root, item.path);
   setAt(root, item.path, remove ? others : others.length === entries.length ? [...entries, item.value] : entries);
 }
 

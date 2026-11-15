@@ -63,12 +63,35 @@ describe("H16 native block", () => {
     expect(result.scopes[0]!.losses).toMatchObject([{ target: "antigravity", item: "native.antigravity.settings", result: "ignored" }]);
   });
 
-  test("a native key that overlaps a generated item is rejected", async () => {
+  test("a native key replaces the portable item for that agent only", async () => {
     await sandbox.write(
       join(env.project, "Smialfile"),
-      "version: 1\ntargets: [claude-code]\nmcp:\n  docs: { command: node }\nnative:\n  claude-code:\n    mcp: { mcpServers: { docs: { command: other } } }\n",
+      "version: 1\ntargets: [claude-code, antigravity]\nmcp:\n  docs: { command: node }\nnative:\n  claude-code:\n    mcp: { mcpServers: { docs: { command: other } } }\n",
     );
-    expect(build(env, { scope: "project" })).rejects.toThrow("native.claude-code.mcp.mcpServers.docs overlaps an item that smial generates");
+    await build(env, { scope: "project" });
+    expect((await readJson(env.project, ".mcp.json")).mcpServers.docs).toEqual({ command: "other" });
+    expect((await readJson(env.project, ".agents", "mcp_config.json")).mcpServers.docs).toEqual({ command: "node" });
+  });
+
+  test("native lists are merged with the generated and the manual entries", async () => {
+    await sandbox.write(join(env.project, ".claude", "settings.json"), JSON.stringify({ permissions: { allow: ["Bash(ls)"] } }));
+    await sandbox.write(
+      join(env.project, "Smialfile"),
+      'version: 1\ntargets: [claude-code]\npermissions:\n  allow: ["shell(npm test)"]\nnative:\n  claude-code:\n    settings: { permissions: { allow: [WebSearch] } }\n',
+    );
+    await build(env, { scope: "project" });
+    expect((await readJson(env.project, ".claude", "settings.json")).permissions.allow).toEqual(["Bash(ls)", "Bash(npm test)", "WebSearch"]);
+  });
+
+  test("build --target keeps the items of the other agent", async () => {
+    await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code, antigravity]\nmcp:\n  docs: { command: node }\n");
+    await build(env, { scope: "project" });
+    await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code, antigravity]\nmcp:\n  docs: { command: bun }\n");
+    await build(env, { scope: "project", target: "claude-code" });
+    expect((await readJson(env.project, ".mcp.json")).mcpServers.docs.command).toBe("bun");
+    expect((await readJson(env.project, ".agents", "mcp_config.json")).mcpServers.docs.command).toBe("node");
+    await build(env, { scope: "project" });
+    expect((await readJson(env.project, ".agents", "mcp_config.json")).mcpServers.docs.command).toBe("bun");
   });
 
   test("rule names must be plain file names", async () => {

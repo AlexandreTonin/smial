@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import type { z } from "zod";
+import { shellWord } from "../shell";
 import { SmialfileError } from "./errors";
 import { keysAt } from "./keys";
 import { smialfileSchema, type McpServer, type Smialfile } from "./schema";
@@ -45,6 +46,11 @@ function resolveServer(server: McpServer, at: (path: string) => string): McpServ
   };
 }
 
+function resolveRun(run: string, at: (path: string) => string): string {
+  const [first, ...rest] = run.split(" ");
+  return isRelative(first!) ? [shellWord(at(first!)), ...rest].join(" ") : run;
+}
+
 function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
   const at = (path: string) => resolvePath(path, base, home);
   return {
@@ -52,6 +58,7 @@ function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
     ...(file.from && { from: typeof file.from === "string" ? { path: at(file.from) } : { ...file.from, path: at(file.from.path) } }),
     ...(file.instructions && { instructions: at(file.instructions) }),
     ...(file.skills && { skills: file.skills.map(at) }),
+    ...(file.hooks && { hooks: file.hooks.map((hook) => ({ ...hook, run: resolveRun(hook.run, at) })) }),
     ...(file.mcp && { mcp: Object.fromEntries(Object.entries(file.mcp).map(([name, server]) => [name, resolveServer(server, at)])) }),
   };
 }

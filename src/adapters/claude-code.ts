@@ -19,14 +19,14 @@ export function importPath(target: string, from: string, scope: Scope, env: Env)
 }
 
 function instructions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
-  if (!smialfile.instructions) return [];
   const file = claudeCodePaths(scope, env).instructions;
+  if (!smialfile.instructions || smialfile.instructions === file) return [];
   return [{ kind: "block", file, value: `@${importPath(smialfile.instructions, file, scope, env)}` }];
 }
 
 function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   const dir = claudeCodePaths(scope, env).skills;
-  return (smialfile.skills ?? []).map((skill) => ({
+  return (smialfile.skills ?? []).filter((skill) => skill !== join(dir, basename(skill))).map((skill) => ({
     kind: "link",
     file: join(dir, basename(skill)),
     value: scope === "project" && isInside(skill, env.project) ? relative(dir, skill) : skill,
@@ -79,7 +79,7 @@ function hooks(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   const file = claudeCodePaths(scope, env).settings;
   return (smialfile.hooks ?? []).map((hook): Item => {
     const match = matchOf(hook);
-    const handler = { type: "command", command: hookCommand("claude-code", hook, match), timeout: agentTimeout(hook) };
+    const handler = { type: "command", command: hookCommand("claude-code", hook, match, scope === "project" ? env.project : undefined), timeout: agentTimeout(hook) };
     const matcher = match ? match.flatMap((action) => TOOL_NAMES["claude-code"][action]).join("|") : "*";
     const value = isToolEvent(hook.event) ? { matcher, hooks: [handler] } : { hooks: [handler] };
     return { kind: "json-entry", file, path: ["hooks", NATIVE_EVENTS[hook.event]], value };
@@ -97,5 +97,5 @@ export const claudeCode: Adapter = (smialfile, scope, env) => {
   ];
   const { settings, mcp: mcpFile, rules } = claudeCodePaths(scope, env);
   const native = nativeItems("claude-code", smialfile, { settings, mcp: mcpFile, rules }, items);
-  return { items: [...items, ...native.items], losses: [...servers.losses, ...native.losses] };
+  return { items: native.items, losses: [...servers.losses, ...native.losses] };
 };

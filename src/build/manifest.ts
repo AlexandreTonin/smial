@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Item } from "../items";
+import type { Target } from "../smialfile/schema";
 
-export type ManifestEntry = { item: Item; hash: string };
+export type ManifestEntry = { item: Item; hash: string; target?: Target };
 export type Manifest = { version: 1; items: Record<string, ManifestEntry> };
 
 export async function readManifest(file: string): Promise<Manifest> {

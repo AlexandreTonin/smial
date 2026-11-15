@@ -22,7 +22,7 @@ function instructions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
 
 function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   return antigravityPaths(scope, env).skills.flatMap((dir) =>
-    (smialfile.skills ?? []).map((skill) => link(join(dir, basename(skill)), skill, scope, env)),
+    (smialfile.skills ?? []).filter((skill) => skill !== join(dir, basename(skill))).map((skill) => link(join(dir, basename(skill)), skill, scope, env)),
   );
 }
 
@@ -104,7 +104,7 @@ function hooks(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; l
       if (!match!.length) return;
     }
     const names = match?.flatMap((action) => TOOL_NAMES.antigravity[action]);
-    const handler = { type: "command", command: hookCommand(TARGET, hook, match), timeout: agentTimeout(hook) };
+    const handler = { type: "command", command: hookCommand(TARGET, hook, match, scope === "project" ? env.project : undefined), timeout: agentTimeout(hook) };
     const value = isToolEvent(hook.event) ? { matcher: names ? `^(${names.join("|")})$` : "*", hooks: [handler] } : handler;
     items.push({ kind: "json-entry", file, path: ["smial", NATIVE_EVENTS[hook.event]], value });
   });
@@ -118,5 +118,5 @@ export const antigravity: Adapter = (smialfile, scope, env) => {
   const items = [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items, ...handlers.items];
   const { hooks: hooksFile, mcp: mcpFile, settings, rules: rulesDir } = antigravityPaths(scope, env);
   const native = nativeItems(TARGET, smialfile, { hooks: hooksFile, mcp: mcpFile, settings, rules: rulesDir }, items);
-  return { items: [...items, ...native.items], losses: [...servers.losses, ...rules.losses, ...handlers.losses, ...native.losses] };
+  return { items: native.items, losses: [...servers.losses, ...rules.losses, ...handlers.losses, ...native.losses] };
 };
