@@ -12,6 +12,8 @@ export async function readCurrent(item: Item): Promise<unknown> {
       const content = await readFile(item.file, "utf8").catch(() => undefined);
       return content === undefined ? undefined : readBlock(content);
     }
+    case "file":
+      return readFile(item.file, "utf8").catch(() => undefined);
     case "link": {
       const stat = await lstat(item.file).catch(() => undefined);
       if (!stat) return undefined;

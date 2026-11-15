@@ -47,13 +47,21 @@ async function applyLink({ item, remove }: Edit): Promise<void> {
   await symlink(item.value as string, item.file);
 }
 
+async function applyFile({ item, remove }: Edit): Promise<void> {
+  if (remove) return rm(item.file, { force: true });
+  await mkdir(dirname(item.file), { recursive: true });
+  await writeFile(item.file, item.value as string);
+}
+
+const isWhole = (item: Item) => item.kind === "link" || item.kind === "file";
+
 export async function apply(changes: Change[]): Promise<void> {
   const edits = changes
     .filter((change) => change.action === "create" || change.action === "update" || change.action === "remove")
     .map((change) => ({ item: change.item, remove: change.action === "remove" }));
-  const byFile = Map.groupBy(edits.filter(({ item }) => item.kind !== "link"), ({ item }) => item.file);
+  const byFile = Map.groupBy(edits.filter(({ item }) => !isWhole(item)), ({ item }) => item.file);
   for (const [file, fileEdits] of byFile) {
     await (fileEdits[0]!.item.kind === "block" ? applyMarkdown(file, fileEdits) : applyJson(file, fileEdits));
   }
-  for (const edit of edits.filter(({ item }) => item.kind === "link")) await applyLink(edit);
+  for (const edit of edits.filter(({ item }) => isWhole(item))) await (edit.item.kind === "link" ? applyLink(edit) : applyFile(edit));
 }

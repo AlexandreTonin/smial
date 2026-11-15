@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 export type Item =
   | { kind: "block"; file: string; value: string }
   | { kind: "link"; file: string; value: string }
+  | { kind: "file"; file: string; value: string }
   | { kind: "json"; file: string; path: string[]; value: unknown }
   | { kind: "json-entry"; file: string; path: string[]; value: unknown };
 

@@ -9,6 +9,7 @@ const visible = (changes: Change[]) => changes.filter(({ action }) => SYMBOLS[ac
 function location(item: Item): string {
   if (item.kind === "json") return item.path.join(".");
   if (item.kind === "json-entry") return `${item.path.join(".")} ${JSON.stringify(item.value)}`;
+  if (item.kind === "file") return "whole file";
   return item.kind === "block" ? "smial block" : `link to ${item.value}`;
 }
 

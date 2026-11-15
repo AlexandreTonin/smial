@@ -6,6 +6,7 @@ import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
 import { antigravityRule, type List } from "./antigravity-permissions";
 import { isInside } from "./claude-code";
+import { nativeItems } from "./native";
 
 const TARGET = "antigravity";
 
@@ -114,8 +115,8 @@ export const antigravity: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
   const rules = permissions(smialfile, scope, env);
   const handlers = hooks(smialfile, scope, env);
-  return {
-    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items, ...handlers.items],
-    losses: [...servers.losses, ...rules.losses, ...handlers.losses],
-  };
+  const items = [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items, ...handlers.items];
+  const { hooks: hooksFile, mcp: mcpFile, settings, rules: rulesDir } = antigravityPaths(scope, env);
+  const native = nativeItems(TARGET, smialfile, { hooks: hooksFile, mcp: mcpFile, settings, rules: rulesDir }, items);
+  return { items: [...items, ...native.items], losses: [...servers.losses, ...rules.losses, ...handlers.losses, ...native.losses] };
 };

@@ -5,6 +5,7 @@ import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
 import { agentTimeout, hookCommand, isToolEvent, matchOf, NATIVE_EVENTS, TOOL_NAMES } from "../hooks/tools";
 import { claudeCodeRules } from "./claude-code-permissions";
+import { nativeItems } from "./native";
 
 export function isInside(path: string, dir: string): boolean {
   const rel = relative(dir, path);
@@ -87,14 +88,14 @@ function hooks(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
 
 export const claudeCode: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
-  return {
-    items: [
-      ...instructions(smialfile, scope, env),
-      ...skills(smialfile, scope, env),
-      ...servers.items,
-      ...permissions(smialfile, scope, env),
-      ...hooks(smialfile, scope, env),
-    ],
-    losses: servers.losses,
-  };
+  const items = [
+    ...instructions(smialfile, scope, env),
+    ...skills(smialfile, scope, env),
+    ...servers.items,
+    ...permissions(smialfile, scope, env),
+    ...hooks(smialfile, scope, env),
+  ];
+  const { settings, mcp: mcpFile, rules } = claudeCodePaths(scope, env);
+  const native = nativeItems("claude-code", smialfile, { settings, mcp: mcpFile, rules }, items);
+  return { items: [...items, ...native.items], losses: [...servers.losses, ...native.losses] };
 };

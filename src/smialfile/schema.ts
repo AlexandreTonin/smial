@@ -14,6 +14,9 @@ const permissionRule = z
   .refine((rule) => !rule.startsWith("shell(") || !rule.slice(6, -1).replace(/ \*$/, "").includes("*"), "shell patterns only accept * at the end, after a space")
   .refine((rule) => !rule.startsWith("mcp(") || /^mcp\([^/()]+\/[^/()]+\)$/.test(rule), "mcp patterns must be server/tool or server/*");
 const permissionList = z.array(permissionRule);
+const rules = z
+  .record(z.string(), z.union([z.string(), z.looseObject({ content: z.string() })]))
+  .refine((r) => Object.keys(r).every((name) => /^[\w.-]+\.md$/.test(name)), "rule names must be file names ending in .md");
 
 const requirement = z.strictObject({
   bin: z.string().min(1),
@@ -68,9 +71,9 @@ export const smialfileSchema = z.strictObject({
     .optional(),
   native: z
     .strictObject({
-      "claude-code": z.strictObject({ settings: jsonObject.optional(), mcp: jsonObject.optional(), rules: jsonObject.optional() }).optional(),
+      "claude-code": z.strictObject({ settings: jsonObject.optional(), mcp: jsonObject.optional(), rules: rules.optional() }).optional(),
       antigravity: z
-        .strictObject({ hooks: jsonObject.optional(), mcp: jsonObject.optional(), settings: jsonObject.optional(), rules: jsonObject.optional() })
+        .strictObject({ hooks: jsonObject.optional(), mcp: jsonObject.optional(), settings: jsonObject.optional(), rules: rules.optional() })
         .optional(),
     })
     .optional(),
