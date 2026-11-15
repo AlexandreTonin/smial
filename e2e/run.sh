@@ -83,6 +83,48 @@ check /tmp/hook.txt '{"decision":"deny","reason":"forbidden"}'
 echo '{"tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"'"$project"'"}' | smial hook claude-code pre_tool --on-error deny -- 'exit 1' > /tmp/hook.txt
 check /tmp/hook.txt '"permissionDecision":"deny"'
 
+mkdir -p "$HOME/bin"
+export PATH="$HOME/bin:$PATH"
+for agent in "claude 2.1.300" "agy 1.2.11"; do
+  set -- $agent
+  printf '#!/bin/sh\nif [ "$1" = "--version" ]; then echo %s; exit 0; fi\necho "token=$DOCS_TOKEN args=$*" > "$HOME/%s.txt"\nexit 5\n' "$2" "$1" > "$HOME/bin/$1"
+  chmod +x "$HOME/bin/$1"
+done
+
+started=$(date +%s)
+if smial doctor > /tmp/doctor.txt; then fail "doctor passed with a missing secret and a broken MCP server"; fi
+[ $(( $(date +%s) - started )) -lt 30 ] || fail "doctor took more than 30 s"
+check /tmp/doctor.txt "FAIL  DOCS_TOKEN: not defined"
+check /tmp/doctor.txt "FAIL  docs:"
+check /tmp/doctor.txt "/guard.sh: dry run answered pass"
+check /tmp/doctor.txt "ok    claude-code: 2.1.300"
+check /tmp/doctor.txt "warn  antigravity: opened without \`smial run\`"
+
+if smial run claude-code 2> /tmp/run.txt; then fail "run opened the agent with doctor failures"; fi
+[ ! -e "$HOME/claude.txt" ] || fail "agent was opened"
+check /tmp/run.txt "claude-code was not opened"
+echo "DOCS_TOKEN=from-dotenv" > "$project/.env"
+set +e
+smial run claude-code --force -- -p hi 2> /dev/null
+code=$?
+set -e
+[ "$code" = 5 ] || fail "run returned $code instead of the agent exit code"
+check "$HOME/claude.txt" "token=from-dotenv args=-p hi"
+
+legacy="$HOME/legacy"
+mkdir -p "$legacy/.claude"
+echo '{"mcpServers":{"docs":{"command":"docs","env":{"API_KEY":"plain-value"}}}}' > "$legacy/.mcp.json"
+echo '{"permissions":{"deny":["Bash(rm -rf *)","WebSearch"]},"model":"opus"}' > "$legacy/.claude/settings.json"
+(cd "$legacy" && smial import --from claude-code > /tmp/import.txt)
+check "$legacy/Smialfile" 'API_KEY: ${API_KEY}'
+check "$legacy/Smialfile" "shell(rm -rf *)"
+check "$legacy/Smialfile" "WebSearch"
+check "$legacy/.env" 'API_KEY="plain-value"'
+! grep -q plain-value "$legacy/Smialfile" || fail "secret value written to the Smialfile"
+(cd "$legacy" && smial build --force > /dev/null)
+check "$legacy/.mcp.json" '"API_KEY": "${API_KEY}"'
+check "$legacy/.claude/settings.json" '"WebSearch"'
+
 echo "skill: [x]" >> "$project/Smialfile"
 if smial build 2>/tmp/error.txt; then fail "invalid Smialfile accepted"; fi
 check /tmp/error.txt "did you mean \`skills\`?"
