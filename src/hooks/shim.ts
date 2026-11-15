@@ -1,10 +1,10 @@
-import { spawn } from "node:child_process";
+import { shell } from "../exec";
 import type { Target } from "../smialfile/schema";
 import { actionOf, isToolEvent, type HookEvent, type ToolAction } from "./tools";
 
 export type Decision = "pass" | "approve" | "ask" | "deny";
 export type ShimOptions = { match?: ToolAction[]; timeout: number; onError: "allow" | "deny" };
-type Output = { decision: Decision; reason?: string };
+export type Output = { decision: Decision; reason?: string };
 type Raw = Record<string, any>;
 
 const DECISIONS: Decision[] = ["pass", "approve", "ask", "deny"];
@@ -47,33 +47,7 @@ export function toNative(target: Target, event: HookEvent, { decision, reason }:
   return {};
 }
 
-type Execution = { code: number | null; stdout: string; failure?: string };
-
-function execute(run: string, cwd: string, input: string, seconds: number): Promise<Execution> {
-  return new Promise((resolve) => {
-    const child = spawn("sh", ["-c", run], { cwd, detached: true, stdio: ["pipe", "pipe", "inherit"] });
-    let stdout = "";
-    const timer = setTimeout(() => {
-      try {
-        process.kill(-child.pid!, "SIGKILL");
-      } catch {}
-      resolve({ code: null, stdout, failure: `timed out after ${seconds}s` });
-    }, seconds * 1000);
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      resolve({ code: null, stdout, failure: error.message });
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout, ...(code !== 0 && { failure: `exited with code ${code}` }) });
-    });
-    child.stdin.on("error", () => {});
-    child.stdin.end(input);
-  });
-}
-
-function parse(stdout: string): Output | undefined {
+export function parseOutput(stdout: string): Output | undefined {
   const text = stdout.trim();
   if (!text) return { decision: "pass" };
   try {
@@ -96,8 +70,8 @@ export async function runHook(target: Target, event: HookEvent, run: string, opt
   try {
     const canonical = toCanonical(target, event, stdin.trim() ? JSON.parse(stdin) : {});
     if (canonical.tool && options.match && !options.match.includes(canonical.tool.action as ToolAction)) return toNative(target, event, { decision: "pass" });
-    const result = await execute(run, canonical.project_dir, JSON.stringify(canonical), options.timeout);
-    output = result.failure ? failed(result.failure) : (parse(result.stdout) ?? failed("wrote invalid output"));
+    const result = await shell(run, { cwd: canonical.project_dir, input: JSON.stringify(canonical), seconds: options.timeout });
+    output = result.failure ? failed(result.failure) : (parseOutput(result.stdout) ?? failed("wrote invalid output"));
   } catch (error) {
     output = failed(error instanceof Error ? error.message : String(error));
   }

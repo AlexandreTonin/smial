@@ -31,6 +31,17 @@ program
   });
 
 program
+  .command("doctor")
+  .description("check that the environment works: binaries, services, MCP servers, hooks and secrets")
+  .option("--json", "print the report as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const { doctor } = await import("./doctor");
+    const { doctorJson, formatDoctor } = await import("./doctor/report");
+    const result = await doctor({ home: homedir(), project: process.cwd() });
+    process.stdout.write(options.json ? doctorJson(result) : formatDoctor(result), () => process.exit(result.failed ? 1 : 0));
+  });
+
+program
   .command("hook")
   .description("run a hook script with the canonical protocol (called by the agents)")
   .addArgument(new Argument("<agent>").choices(TARGETS))
