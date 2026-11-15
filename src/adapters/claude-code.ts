@@ -5,7 +5,7 @@ import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
 import { claudeCodeRules } from "./claude-code-permissions";
 
-function isInside(path: string, dir: string): boolean {
+export function isInside(path: string, dir: string): boolean {
   const rel = relative(dir, path);
   return !rel.startsWith("..") && !rel.startsWith(sep);
 }

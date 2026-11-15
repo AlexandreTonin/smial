@@ -26,7 +26,21 @@ export function claudeCodePaths(scope: Scope, env: Env) {
   };
 }
 
-const exists = (path: string) => access(path).then(() => true, () => false);
+export function antigravityPaths(scope: Scope, env: Env) {
+  const config = join(env.home, ".gemini", "config");
+  const cli = join(env.home, ".gemini", "antigravity-cli");
+  const base = scope === "user" ? config : join(env.project, ".agents");
+  return {
+    instructions: scope === "user" ? join(config, "AGENTS.md") : join(env.project, "AGENTS.md"),
+    skills: scope === "user" ? [join(config, "skills"), join(cli, "skills")] : [join(base, "skills")],
+    mcp: join(base, "mcp_config.json"),
+    hooks: join(base, "hooks.json"),
+    settings: scope === "user" ? join(cli, "settings.json") : undefined,
+    rules: join(base, "rules"),
+  };
+}
+
+const exists =(path: string) => access(path).then(() => true, () => false);
 
 export async function selectScopes(requested: Scope | undefined, env: Env): Promise<Scope[]> {
   if (requested) return [requested];

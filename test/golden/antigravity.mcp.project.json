@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "docs": {
+      "command": "node",
+      "args": [
+        "<project>/mcp/docs/index.js",
+        "--verbose"
+      ],
+      "env": {
+        "LEVEL": "debug"
+      },
+      "cwd": "<project>/mcp"
+    },
+    "search": {
+      "serverUrl": "https://example.com/mcp",
+      "headers": {
+        "X-Team": "core"
+      }
+    }
+  }
+}

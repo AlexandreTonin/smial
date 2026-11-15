@@ -20,10 +20,9 @@ function nextManifest(changes: Change[]): Manifest {
 async function planScope(scope: Scope, env: Env, options: BuildOptions): Promise<ScopeResult> {
   const { smialfile, warnings } = await resolveSmialfile(smialfilePath(scope, env), env.home);
   const targets = (smialfile.targets ?? []).filter((target) => !options.target || target === options.target);
-  const results = targets.map((target) => ({ target, output: adapters[target]?.(smialfile, scope, env) }));
-  for (const { target, output } of results) if (!output) warnings.push(`${target}: not supported yet; skipped`);
-  const items = results.flatMap(({ output }) => output?.items ?? []);
-  const losses = results.flatMap(({ output }) => output?.losses ?? []);
+  const outputs = targets.map((target) => adapters[target](smialfile, scope, env));
+  const items = outputs.flatMap(({ items }) => items);
+  const losses = outputs.flatMap(({ losses }) => losses);
   const changes = await reconcile(items, await readManifest(manifestPath(scope, env)), readCurrent);
   return { scope, changes: options.force ? changes.map(forced) : changes, losses, warnings };
 }
