@@ -26,7 +26,8 @@ export function formatSummary(result: BuildResult, home: string): string {
       lines.push(`  ${display(file, home)}`);
       for (const { action, item, reason } of fileChanges) lines.push(`    ${SYMBOLS[action]} ${location(item)}${reason ? ` (${reason})` : ""}`);
     }
-    for (const loss of losses) lines.push(`  loss: ${loss.target} ${loss.item}: ${loss.result} (${loss.reason})`);
+    if (!losses.length) lines.push("  no losses");
+    for (const loss of losses) lines.push(`  loss: ${loss.target} ${loss.item} ${JSON.stringify(loss.original)}: ${loss.result} (${loss.reason})`);
     for (const warning of warnings) lines.push(`  warning: ${warning}`);
   }
   if (result.conflicts.length) {

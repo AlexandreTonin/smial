@@ -24,11 +24,11 @@ describe("H09 build summary", () => {
     const first = sandbox.cli("build");
     expect(first.code).toBe(0);
     expect(first.stdout).toBe(
-      `project:\n  ${join(env.project, ".mcp.json")}\n    + mcpServers.a\n  ${join(env.project, ".claude", "settings.json")}\n    + permissions.deny "Bash(rm -rf *)"\n`,
+      `project:\n  ${join(env.project, ".mcp.json")}\n    + mcpServers.a\n  ${join(env.project, ".claude", "settings.json")}\n    + permissions.deny "Bash(rm -rf *)"\n  no losses\n`,
     );
     await sandbox.write(join(env.project, "Smialfile"), 'version: 1\ntargets: [claude-code]\nmcp:\n  a: { command: a2 }\n');
     expect(sandbox.cli("build").stdout).toBe(
-      `project:\n  ${join(env.project, ".mcp.json")}\n    ~ mcpServers.a\n  ${join(env.project, ".claude", "settings.json")}\n    - permissions.deny "Bash(rm -rf *)"\n`,
+      `project:\n  ${join(env.project, ".mcp.json")}\n    ~ mcpServers.a\n  ${join(env.project, ".claude", "settings.json")}\n    - permissions.deny "Bash(rm -rf *)"\n  no losses\n`,
     );
   });
 
@@ -46,7 +46,7 @@ describe("H09 build summary", () => {
     const before = await snapshot();
     await Bun.sleep(20);
     const second = sandbox.cli("build");
-    expect(second.stdout).toBe("project:\n  nothing to do\n");
+    expect(second.stdout).toBe("project:\n  nothing to do\n  no losses\n");
     expect(await snapshot()).toEqual(before);
   });
 
@@ -64,5 +64,36 @@ describe("H09 build summary", () => {
   test("user scope paths are shown relative to ~", async () => {
     await sandbox.write(join(env.home, ".smial", "Smialfile"), smialfile);
     expect(sandbox.cli("build", "--scope", "user").stdout).toContain("  ~/.claude.json\n");
+  });
+});
+
+describe("H13 semantic loss report", () => {
+  const lossy = 'version: 1\ntargets: [antigravity]\npermissions:\n  allow: ["web(x.com)"]\n';
+
+  test("each loss shows agent, item, original, result and reason", async () => {
+    await sandbox.write(join(env.home, ".smial", "Smialfile"), lossy);
+    expect(sandbox.cli("build", "--scope", "user").stdout).toContain(
+      'loss: antigravity permissions.allow[0] "web(x.com)": omitted (read_url and execute_url also cover subdomains; the translation would be more permissive)',
+    );
+  });
+
+  test("--json reports the losses with all fields", async () => {
+    await sandbox.write(join(env.home, ".smial", "Smialfile"), lossy);
+    const report = JSON.parse(sandbox.cli("build", "--scope", "user", "--json").stdout);
+    expect(report.scopes[0].losses).toEqual([
+      {
+        target: "antigravity",
+        item: "permissions.allow[0]",
+        original: "web(x.com)",
+        result: "omitted",
+        reason: "read_url and execute_url also cover subdomains; the translation would be more permissive",
+      },
+    ]);
+  });
+
+  test("a build without losses says so explicitly", async () => {
+    await sandbox.write(join(env.project, "Smialfile"), smialfile);
+    expect(sandbox.cli("build").stdout).toContain("  no losses\n");
+    expect(JSON.parse(sandbox.cli("build", "--json").stdout).scopes[0].losses).toEqual([]);
   });
 });
