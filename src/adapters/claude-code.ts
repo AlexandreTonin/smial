@@ -3,6 +3,7 @@ import type { Item, Loss } from "../items";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
 import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
+import { agentTimeout, hookCommand, isToolEvent, matchOf, NATIVE_EVENTS, TOOL_NAMES } from "../hooks/tools";
 import { claudeCodeRules } from "./claude-code-permissions";
 
 export function isInside(path: string, dir: string): boolean {
@@ -73,10 +74,27 @@ function permissions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   );
 }
 
+function hooks(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
+  const file = claudeCodePaths(scope, env).settings;
+  return (smialfile.hooks ?? []).map((hook): Item => {
+    const match = matchOf(hook);
+    const handler = { type: "command", command: hookCommand("claude-code", hook, match), timeout: agentTimeout(hook) };
+    const matcher = match ? match.flatMap((action) => TOOL_NAMES["claude-code"][action]).join("|") : "*";
+    const value = isToolEvent(hook.event) ? { matcher, hooks: [handler] } : { hooks: [handler] };
+    return { kind: "json-entry", file, path: ["hooks", NATIVE_EVENTS[hook.event]], value };
+  });
+}
+
 export const claudeCode: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
   return {
-    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...permissions(smialfile, scope, env)],
+    items: [
+      ...instructions(smialfile, scope, env),
+      ...skills(smialfile, scope, env),
+      ...servers.items,
+      ...permissions(smialfile, scope, env),
+      ...hooks(smialfile, scope, env),
+    ],
     losses: servers.losses,
   };
 };

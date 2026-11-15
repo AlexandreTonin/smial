@@ -1,4 +1,5 @@
 import { basename, dirname, join, relative } from "node:path";
+import { agentTimeout, hookCommand, isToolEvent, matchOf, NATIVE_EVENTS, TOOL_NAMES } from "../hooks/tools";
 import { itemId, type Item, type Loss } from "../items";
 import { antigravityPaths, type Env, type Scope } from "../paths";
 import type { McpServer, Smialfile } from "../smialfile/schema";
@@ -84,11 +85,37 @@ function permissions(smialfile: Smialfile, scope: Scope, env: Env): { items: Ite
   return { items: [...unique.values()], losses };
 }
 
+function hooks(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; losses: Loss[] } {
+  const file = antigravityPaths(scope, env).hooks;
+  const items: Item[] = [];
+  const losses: Loss[] = [];
+  (smialfile.hooks ?? []).forEach((hook, index) => {
+    const declared = matchOf(hook);
+    const match = declared?.filter((action) => TOOL_NAMES.antigravity[action].length);
+    if (declared && match!.length < declared.length) {
+      losses.push({
+        target: TARGET,
+        item: `hooks[${index}].match`,
+        original: "mcp",
+        result: match!.length ? "ignored" : "omitted",
+        reason: "Antigravity does not document the tool names of MCP servers, so the hook cannot match them",
+      });
+      if (!match!.length) return;
+    }
+    const names = match?.flatMap((action) => TOOL_NAMES.antigravity[action]);
+    const handler = { type: "command", command: hookCommand(TARGET, hook, match), timeout: agentTimeout(hook) };
+    const value = isToolEvent(hook.event) ? { matcher: names ? `^(${names.join("|")})$` : "*", hooks: [handler] } : handler;
+    items.push({ kind: "json-entry", file, path: ["smial", NATIVE_EVENTS[hook.event]], value });
+  });
+  return { items, losses };
+}
+
 export const antigravity: Adapter = (smialfile, scope, env) => {
   const servers = mcp(smialfile, scope, env);
   const rules = permissions(smialfile, scope, env);
+  const handlers = hooks(smialfile, scope, env);
   return {
-    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items],
-    losses: [...servers.losses, ...rules.losses],
+    items: [...instructions(smialfile, scope, env), ...skills(smialfile, scope, env), ...servers.items, ...rules.items, ...handlers.items],
+    losses: [...servers.losses, ...rules.losses, ...handlers.losses],
   };
 };
