@@ -1,0 +1,9 @@
+{
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/bdf26b97-3923-46a3-be72-009ddfea70ce",
+  "conversationId": "bdf26b97-3923-46a3-be72-009ddfea70ce",
+  "modelName": "gemini-3.8-flash-high",
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/bdf26b97-3923-46a3-be72-009ddfea70ce/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "<spike>/ws-agy"
+  ]
+}

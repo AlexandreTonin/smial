@@ -1,0 +1,20 @@
+{
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/bdf26b97-3923-46a3-be72-009ddfea70ce",
+  "conversationId": "bdf26b97-3923-46a3-be72-009ddfea70ce",
+  "modelName": "gemini-3.8-flash-high",
+  "stepIdx": 2,
+  "toolCall": {
+    "args": {
+      "CommandLine": "touch <spike>/ws-agy/marker-A",
+      "Cwd": "<spike>/ws-agy",
+      "WaitMsBeforeAsync": 5000,
+      "toolAction": "Creating marker file",
+      "toolSummary": "Create marker file"
+    },
+    "name": "run_command"
+  },
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/bdf26b97-3923-46a3-be72-009ddfea70ce/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "<spike>/ws-agy"
+  ]
+}

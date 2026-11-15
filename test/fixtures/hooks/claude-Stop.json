@@ -1,0 +1,15 @@
+{
+  "session_id": "fdb95e12-4628-4381-97ec-6d65323ff934",
+  "transcript_path": "~/.claude/projects/-tmp-claude-1000-<projeto>/fdb95e12-4628-4381-97ec-6d65323ff934.jsonl",
+  "cwd": "<spike>/ws-claude",
+  "prompt_id": "a4259a94-164c-4a00-9631-3755214c5462",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "DONE",
+  "background_tasks": [],
+  "session_crons": []
+}

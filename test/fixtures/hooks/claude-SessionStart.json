@@ -1,0 +1,7 @@
+{
+  "session_id": "fdb95e12-4628-4381-97ec-6d65323ff934",
+  "transcript_path": "~/.claude/projects/-tmp-claude-1000-<projeto>/fdb95e12-4628-4381-97ec-6d65323ff934.jsonl",
+  "cwd": "<spike>/ws-claude",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
+}

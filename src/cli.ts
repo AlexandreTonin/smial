@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
-import { Command, Option } from "commander";
+import { Argument, Command, Option } from "commander";
 import { homedir } from "node:os";
 import pkg from "../package.json";
 import { build, type BuildOptions } from "./build";
 import { formatSummary, summaryJson } from "./build/summary";
+import { runHook } from "./hooks/shim";
+import type { HookEvent, ToolAction } from "./hooks/tools";
 import { SCOPES } from "./paths";
 import { smialfileJsonSchema } from "./smialfile/json-schema";
-import { TARGETS } from "./smialfile/schema";
+import { HOOK_EVENTS, TARGETS } from "./smialfile/schema";
 
 export const program = new Command()
   .name("smial")
@@ -26,6 +28,21 @@ program
     const result = await build({ home, project: process.cwd() }, options);
     process.stdout.write(options.json ? summaryJson(result) : formatSummary(result, home));
     if (result.conflicts.length) process.exitCode = 1;
+  });
+
+program
+  .command("hook")
+  .description("run a hook script with the canonical protocol (called by the agents)")
+  .addArgument(new Argument("<agent>").choices(TARGETS))
+  .addArgument(new Argument("<event>").choices(HOOK_EVENTS))
+  .argument("<run>", "command that reads the canonical input")
+  .option("--match <actions>", "comma-separated tool actions")
+  .option("--timeout <seconds>", "script timeout", Number, 30)
+  .addOption(new Option("--on-error <decision>", "decision when the script fails").choices(["allow", "deny"]).default("allow"))
+  .action(async (agent, event: HookEvent, run: string, options: { match?: string; timeout: number; onError: "allow" | "deny" }) => {
+    const match = options.match?.split(",") as ToolAction[] | undefined;
+    const response = await runHook(agent, event, run, { ...options, match }, await Bun.stdin.text());
+    process.stdout.write(JSON.stringify(response), () => process.exit(0));
   });
 
 program
