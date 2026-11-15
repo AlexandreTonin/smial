@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 import { Argument, Command, Option } from "commander";
 import { homedir } from "node:os";
+import { resolve } from "node:path";
 import pkg from "../package.json";
 import { build, type BuildOptions } from "./build";
 import { formatSummary, summaryJson } from "./build/summary";
 import { runHook } from "./hooks/shim";
 import type { HookEvent, ToolAction } from "./hooks/tools";
-import { SCOPES } from "./paths";
+import { SCOPES, type Scope } from "./paths";
 import { smialfileJsonSchema } from "./smialfile/json-schema";
-import { HOOK_EVENTS, TARGETS } from "./smialfile/schema";
+import { HOOK_EVENTS, TARGETS, type Target } from "./smialfile/schema";
 
 export const program = new Command()
   .name("smial")
@@ -50,6 +51,26 @@ program
   .action(async (agent, args: string[], options: { force?: boolean }) => {
     const { run } = await import("./run");
     process.exit(await run(agent, { home: homedir(), project: process.cwd() }, { ...options, args }));
+  });
+
+const targetList = (value: string) => value.split(",").map((item) => item.trim());
+
+program
+  .command("import")
+  .description("generate a Smialfile from the existing configuration of the agents")
+  .option("--from <agents>", "comma-separated agents to import from", targetList)
+  .addOption(new Option("--prefer <agent>", "agent that wins when the two differ").choices(TARGETS))
+  .addOption(new Option("--scope <scope>", "scope to import").choices(SCOPES).default("project"))
+  .option("--out <file>", "where to write the Smialfile")
+  .option("--force", "overwrite an existing Smialfile")
+  .action(async (options: { from?: string[]; prefer?: Target; scope: Scope; out?: string; force?: boolean }) => {
+    const unknown = options.from?.find((agent) => !TARGETS.includes(agent as Target));
+    if (unknown) throw new Error(`unknown agent in --from: ${unknown}`);
+    const { importConfig } = await import("./import");
+    const out = options.out && resolve(options.out);
+    const result = await importConfig({ home: homedir(), project: process.cwd() }, { ...options, from: options.from as Target[] | undefined, out });
+    for (const warning of result.warnings) process.stdout.write(`warning: ${warning}\n`);
+    process.stdout.write(`wrote ${result.file}\nrun \`smial build --dry-run\` to review; items that already exist need \`smial build --force\` to be managed by smial\n`);
   });
 
 program

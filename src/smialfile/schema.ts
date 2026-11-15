@@ -8,7 +8,7 @@ export const PERMISSION_ACTIONS = ["shell", "read", "write", "web", "mcp"] as co
 const secretName = z.string().regex(/^[A-Z_][A-Z0-9_]*$/, "must match [A-Z_][A-Z0-9_]*");
 const stringMap = z.record(z.string(), z.string());
 const jsonObject = z.record(z.string(), z.unknown());
-const permissionRule = z
+export const permissionRule = z
   .string()
   .regex(new RegExp(`^(${PERMISSION_ACTIONS.join("|")})\\(.+\\)$`), `must be action(pattern) with action in ${PERMISSION_ACTIONS.join(", ")}`)
   .refine((rule) => !rule.startsWith("shell(") || !rule.slice(6, -1).replace(/ \*$/, "").includes("*"), "shell patterns only accept * at the end, after a space")
