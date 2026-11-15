@@ -14,7 +14,7 @@ export function execute(file: string, args: string[], { cwd, input = "", seconds
       resolve({ code: null, stdout, failure: `timed out after ${seconds}s` });
     }, seconds * 1000);
     child.stdout!.on("data", (chunk) => (stdout += chunk));
-    child.stderr?.on("data", (chunk) => (stdout += chunk));
+    if (stderr === "merge") child.stderr!.on("data", (chunk) => (stdout += chunk));
     child.on("error", (error) => {
       clearTimeout(timer);
       resolve({ code: null, stdout, failure: error.message });
