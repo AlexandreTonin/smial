@@ -42,6 +42,17 @@ program
   });
 
 program
+  .command("run")
+  .description("build, check the environment and open the agent with the secrets in its environment")
+  .addArgument(new Argument("<agent>").choices(TARGETS))
+  .argument("[args...]", "arguments passed to the agent (after --)")
+  .option("--force", "open the agent even when doctor finds failures")
+  .action(async (agent, args: string[], options: { force?: boolean }) => {
+    const { run } = await import("./run");
+    process.exit(await run(agent, { home: homedir(), project: process.cwd() }, { ...options, args }));
+  });
+
+program
   .command("hook")
   .description("run a hook script with the canonical protocol (called by the agents)")
   .addArgument(new Argument("<agent>").choices(TARGETS))
