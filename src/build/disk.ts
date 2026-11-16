@@ -1,4 +1,5 @@
-import { lstat, readFile, readlink } from "node:fs/promises";
+import { lstat, readFile, readlink, realpath } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { hashOf, type Item } from "../items";
 import { getAt, readJson } from "./json-file";
 import { readBlock } from "./markdown";
@@ -17,6 +18,9 @@ export async function readCurrent(item: Item): Promise<unknown> {
     case "link": {
       const stat = await lstat(item.file).catch(() => undefined);
       if (!stat) return undefined;
+      // A folder reached through a symlinked parent (.claude/skills -> ../.agents/skills) already is the link target.
+      const same = await Promise.all([realpath(item.file), realpath(resolve(dirname(item.file), item.value))]).then(([a, b]) => a === b, () => false);
+      if (same) return item.value;
       if (stat.isDirectory()) return DIRECTORY;
       return stat.isSymbolicLink() ? readlink(item.file) : NOT_A_LINK;
     }

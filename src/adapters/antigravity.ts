@@ -16,8 +16,9 @@ function link(file: string, target: string, scope: Scope, env: Env): Item {
 
 function instructions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   const file = antigravityPaths(scope, env).instructions;
-  if (!smialfile.instructions || smialfile.instructions === file) return [];
-  return [link(file, smialfile.instructions, scope, env)];
+  const source = smialfile.native?.[TARGET]?.instructions ?? smialfile.instructions;
+  if (!source || source === file) return [];
+  return [link(file, source, scope, env)];
 }
 
 function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {

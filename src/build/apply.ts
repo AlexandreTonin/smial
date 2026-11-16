@@ -41,8 +41,9 @@ async function applyJson(file: string, edits: Edit[]): Promise<void> {
 }
 
 async function applyLink({ item, remove }: Edit): Promise<void> {
-  const exists = await lstat(item.file).then(() => true, () => false);
-  if (exists) await unlink(item.file);
+  const current = await lstat(item.file).catch(() => undefined);
+  if (current && !current.isSymbolicLink()) return;
+  if (current) await unlink(item.file);
   if (remove) return;
   await mkdir(dirname(item.file), { recursive: true });
   await symlink(item.value as string, item.file);

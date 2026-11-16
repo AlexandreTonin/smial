@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { stringify } from "yaml";
@@ -24,19 +25,22 @@ function nativeServer(target: Target, name: string, server: McpServer, scope: Sc
   return adapters[target]({ version: 1, targets: [target], mcp: { [name]: server } }, scope, env).items[0]!.value;
 }
 
+const real = (path: string) => { try { return realpathSync(path); } catch { return path; } };
+
 function combine(sources: Imported[], scope: Scope, env: Env): { merged: Omit<Imported, "target">; warnings: string[] } {
   const [preferred, ...others] = sources as [Imported, ...Imported[]];
   const warnings = sources.flatMap(({ target, warnings }) => warnings.map((warning) => `${target}: ${warning}`));
   const merged = structuredClone({ ...preferred, native: { [preferred.target]: preferred.native } });
   for (const other of others) {
-    if (other.instructions && merged.instructions && other.instructions !== merged.instructions) {
-      warnings.push(`instructions differ: kept ${merged.instructions} (${preferred.target}) and ignored ${other.instructions} (${other.target})`);
+    if (other.instructions && merged.instructions && real(other.instructions) !== real(merged.instructions)) {
+      setNative(other.native, ["instructions"], other.instructions);
+      warnings.push(`instructions differ: ${merged.instructions} (${preferred.target}) became canonical and ${other.instructions} went to native.${other.target}`);
     }
     merged.instructions ??= other.instructions;
     for (const skill of other.skills) {
       const same = merged.skills.find((existing) => basename(existing) === basename(skill));
       if (!same) merged.skills.push(skill);
-      else if (same !== skill) warnings.push(`skills: ${basename(skill)} differs between agents; kept ${same} (${preferred.target})`);
+      else if (real(same) !== real(skill)) warnings.push(`skills: ${basename(skill)} differs between agents; kept ${same} (${preferred.target})`);
     }
     for (const [name, server] of Object.entries(other.mcp)) {
       if (!merged.mcp[name]) merged.mcp[name] = server;
@@ -65,7 +69,11 @@ function toSmialfile(merged: Omit<Imported, "target">, targets: Target[], base: 
   const rel = relativeTo(base, home);
   const relRun = (run: string) => [rel(run.split(" ")[0]!), ...run.split(" ").slice(1)].join(" ");
   const permissions = Object.fromEntries(LISTS.filter((list) => merged.permissions[list].length).map((list) => [list, merged.permissions[list]]));
-  const native = Object.fromEntries(Object.entries(merged.native).filter(([, block]) => Object.keys(block).length));
+  const native = Object.fromEntries(
+    Object.entries(merged.native)
+      .filter(([, block]) => Object.keys(block).length)
+      .map(([target, block]) => [target, typeof block.instructions === "string" ? { ...block, instructions: rel(block.instructions) } : block]),
+  );
   const secrets = [...new Set(merged.secretNames)].sort();
   return {
     version: 1,

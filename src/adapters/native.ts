@@ -33,6 +33,7 @@ export function nativeItems(target: Target, smialfile: Smialfile, files: Record<
   const items: Item[] = [];
   const losses: Loss[] = [];
   for (const [key, content] of Object.entries(block)) {
+    if (key === "instructions") continue;
     const file = files[key];
     if (!file) {
       losses.push({ target, item: `native.${target}.${key}`, original: JSON.stringify(content), result: "ignored", reason: `${target} has no ${key} file in this scope` });

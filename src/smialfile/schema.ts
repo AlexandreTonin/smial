@@ -71,9 +71,9 @@ export const smialfileSchema = z.strictObject({
     .optional(),
   native: z
     .strictObject({
-      "claude-code": z.strictObject({ settings: jsonObject.optional(), mcp: jsonObject.optional(), rules: rules.optional() }).optional(),
+      "claude-code": z.strictObject({ instructions: z.string().min(1).optional(), settings: jsonObject.optional(), mcp: jsonObject.optional(), rules: rules.optional() }).optional(),
       antigravity: z
-        .strictObject({ hooks: jsonObject.optional(), mcp: jsonObject.optional(), settings: jsonObject.optional(), rules: rules.optional() })
+        .strictObject({ instructions: z.string().min(1).optional(), hooks: jsonObject.optional(), mcp: jsonObject.optional(), settings: jsonObject.optional(), rules: rules.optional() })
         .optional(),
     })
     .optional(),

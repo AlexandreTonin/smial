@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import type { Item, Loss } from "../items";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
@@ -18,10 +19,20 @@ export function importPath(target: string, from: string, scope: Scope, env: Env)
   return target;
 }
 
+// CLAUDE.md may already be a symlink to the instructions file; importing it into itself would loop.
+function sameFile(a: string, b: string): boolean {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
 function instructions(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   const file = claudeCodePaths(scope, env).instructions;
-  if (!smialfile.instructions || smialfile.instructions === file) return [];
-  return [{ kind: "block", file, value: `@${importPath(smialfile.instructions, file, scope, env)}` }];
+  const source = smialfile.native?.["claude-code"]?.instructions ?? smialfile.instructions;
+  if (!source || source === file || sameFile(source, file)) return [];
+  return [{ kind: "block", file, value: `@${importPath(source, file, scope, env)}` }];
 }
 
 function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {

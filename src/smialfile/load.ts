@@ -60,6 +60,9 @@ function resolvePaths(file: Smialfile, base: string, home: string): Smialfile {
     ...(file.skills && { skills: file.skills.map(at) }),
     ...(file.hooks && { hooks: file.hooks.map((hook) => ({ ...hook, run: resolveRun(hook.run, at) })) }),
     ...(file.mcp && { mcp: Object.fromEntries(Object.entries(file.mcp).map(([name, server]) => [name, resolveServer(server, at)])) }),
+    ...(file.native && {
+      native: Object.fromEntries(Object.entries(file.native).map(([target, block]) => [target, block?.instructions ? { ...block, instructions: at(block.instructions) } : block])),
+    }),
   };
 }
 

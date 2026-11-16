@@ -14,7 +14,7 @@ async function instructions(file: string, scope: Scope, env: Env): Promise<strin
   const lines = (content ?? "").trim().split("\n");
   const reference = (content && readBlock(content)) ?? (lines.length === 1 && lines[0]!.startsWith("@") ? lines[0] : undefined);
   if (reference?.startsWith("@")) return resolve(dirname(file), expandHome(reference.slice(1), env.home));
-  if (content?.trim()) return file;
+  if (content?.trim()) return linkTarget(file);
   return scope === "project" ? linkTarget(join(env.project, "AGENTS.md")) : undefined;
 }
 

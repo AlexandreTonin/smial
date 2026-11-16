@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cp, mkdir, readFile } from "node:fs/promises";
+import { cp, mkdir, readFile, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { build } from "../src/build";
@@ -242,6 +242,43 @@ describe("H25 import from Antigravity and combine", () => {
     await build(env, { scope: "project", force: true });
     expect((await readJson(env.project, ".agents", "mcp_config.json")).mcpServers.docs).toEqual({ command: "node", args: ["/opt/docs/index.js"], cwd: "/opt/docs" });
     expect((await readJson(env.project, ".mcp.json")).mcpServers.docs.args).toEqual(["./mcp/docs/index.js"]);
+  });
+
+  test("a .claude/skills folder linked to .agents/skills is one skill set, and build leaves it alone", async () => {
+    await sandbox.write(join(env.project, "AGENTS.md"), "# Agents\n");
+    await sandbox.write(join(env.project, ".agents", "skills", "commit", "SKILL.md"), "# commit\n");
+    await mkdir(join(env.project, ".claude"), { recursive: true });
+    await symlink("../.agents/skills", join(env.project, ".claude", "skills"));
+    const { warnings } = await importConfig(env, { prefer: "claude-code" });
+    expect(warnings.filter((warning) => warning.includes("differs"))).toEqual([]);
+    const result = await build(env, { scope: "project" });
+    expect(result.conflicts).toEqual([]);
+    expect(await readFile(join(env.project, ".agents", "skills", "commit", "SKILL.md"), "utf8")).toBe("# commit\n");
+  });
+
+  test("different CLAUDE.md and AGENTS.md: the other agent keeps its file through native", async () => {
+    await sandbox.write(join(env.project, "CLAUDE.md"), "# Claude rules\n\n@AGENTS.md\n");
+    await sandbox.write(join(env.project, "AGENTS.md"), "# Agents\n");
+    await sandbox.write(join(env.project, ".agents", "skills", "commit", "SKILL.md"), "# commit\n");
+    const { warnings } = await importConfig(env, { prefer: "claude-code" });
+    const smialfile = await readYaml(env.project, "Smialfile");
+    expect(smialfile.instructions).toBe("./CLAUDE.md");
+    expect(smialfile.native.antigravity.instructions).toBe("./AGENTS.md");
+    expect(warnings).toContain(`instructions differ: ${join(env.project, "CLAUDE.md")} (claude-code) became canonical and ${join(env.project, "AGENTS.md")} went to native.antigravity`);
+    const result = await build(env, { scope: "project" });
+    expect(result.scopes[0]!.changes.filter(({ item }) => item.file.endsWith(".md"))).toEqual([]);
+    expect(await readFile(join(env.project, "AGENTS.md"), "utf8")).toBe("# Agents\n");
+  });
+
+  test("a CLAUDE.md linked to AGENTS.md imports AGENTS.md, so build never links them in a cycle", async () => {
+    await sandbox.write(join(env.project, "AGENTS.md"), "# Agents\n");
+    await symlink("AGENTS.md", join(env.project, "CLAUDE.md"));
+    await sandbox.write(join(env.project, ".agents", "skills", "commit", "SKILL.md"), "# commit\n");
+    await importConfig(env, { prefer: "claude-code" });
+    expect((await readYaml(env.project, "Smialfile")).instructions).toBe("./AGENTS.md");
+    await build(env, { scope: "project", force: true });
+    expect(await readFile(join(env.project, "AGENTS.md"), "utf8")).toBe("# Agents\n");
+    expect(await readFile(join(env.project, "CLAUDE.md"), "utf8")).toContain("# Agents\n");
   });
 
   test("--prefer antigravity makes its version canonical", async () => {
