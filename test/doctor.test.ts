@@ -166,6 +166,8 @@ describe("H21 secrets", () => {
     await bin("agy", "echo 1.2.11");
     const { checks } = await doctor(env, { environment: { ...environment(), T: "x" } });
     expect(of(checks, "secrets")).toEqual(["ok T: from environment", "warn antigravity: opened without `smial run`, Antigravity starts docs without secrets"]);
+    const run = await doctor(env, { environment: { ...environment(), T: "x" }, run: true });
+    expect(of(run.checks, "secrets")).toEqual(["ok T: from environment"]);
   });
 });
 

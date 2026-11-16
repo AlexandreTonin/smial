@@ -32,7 +32,7 @@ export async function run(target: Target, env: Env, { force, args = [], environm
     log(formatSummary(built, env.home));
     if (!force) return 1;
   }
-  const checked = await doctor(env, { target, environment });
+  const checked = await doctor(env, { target, environment, run: true });
   if (checked.failed || checked.checks.some(({ status }) => status === "warn")) log(formatDoctor(checked));
   if (checked.failed && !force) {
     log(`doctor found failures; ${target} was not opened (use --force to open anyway)\n`);

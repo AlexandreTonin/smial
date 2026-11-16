@@ -13,7 +13,7 @@ export const AGENTS: Record<Target, { bin: string; version: string }> = {
   antigravity: { bin: "agy", version: "1.2.11" },
 };
 
-export type DoctorOptions = { target?: Target; environment?: NodeJS.ProcessEnv };
+export type DoctorOptions = { target?: Target; environment?: NodeJS.ProcessEnv; run?: boolean };
 export type DoctorResult = { checks: Check[]; failed: boolean };
 
 async function checkAgent(target: Target, { environment }: Context): Promise<Check> {
@@ -27,7 +27,7 @@ async function checkAgent(target: Target, { environment }: Context): Promise<Che
 
 const citesSecret = (values: Record<string, string> | undefined) => Object.values(values ?? {}).some((value) => /\$\{[A-Z_][A-Z0-9_]*\}/.test(value));
 
-async function checkSecrets(smialfile: Smialfile, targets: Target[], env: Env, environment: NodeJS.ProcessEnv): Promise<Check[]> {
+async function checkSecrets(smialfile: Smialfile, targets: Target[], env: Env, environment: NodeJS.ProcessEnv, run = false): Promise<Check[]> {
   const secrets = await resolveSecrets(smialfile.secrets ?? [], env, environment);
   const checks = secrets.map(({ name, source }): Check =>
     source
@@ -35,7 +35,7 @@ async function checkSecrets(smialfile: Smialfile, targets: Target[], env: Env, e
       : { group: "secrets", name, status: "fail", detail: "not defined", fix: `export ${name} or add it to .env or ~/.smial/.env` },
   );
   const dependent = Object.entries(smialfile.mcp ?? {}).filter(([, server]) => citesSecret(server.env) || citesSecret(server.headers));
-  if (targets.includes("antigravity") && dependent.length) {
+  if (!run && targets.includes("antigravity") && dependent.length) {
     checks.push({
       group: "secrets",
       name: "antigravity",
@@ -72,7 +72,7 @@ async function checkScope(smialfile: Smialfile, env: Env, options: DoctorOptions
     Promise.all(requires.map(([name, requirement]) => checkService(name, requirement, context))).then((checks) => checks.flat()),
     Promise.all(Object.entries(smialfile.mcp ?? {}).map(([name, server]) => checkMcp(name, server, context))),
     Promise.all((smialfile.hooks ?? []).map((hook) => checkHook(hook, context))),
-    checkSecrets(smialfile, targets, env, environment),
+    checkSecrets(smialfile, targets, env, environment, options.run),
     Promise.all(targets.map((target) => checkAgent(target, context))),
   ]);
   return groups.flat();
