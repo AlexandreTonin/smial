@@ -18,7 +18,7 @@ async function bin(name: string, script: string): Promise<void> {
 
 async function check(smialfile: string, extra: Record<string, string> = {}): Promise<Check[]> {
   await sandbox.write(join(env.project, "Smialfile"), `version: 1\ntargets: [claude-code]\n${smialfile}`);
-  await bin("claude", "echo '2.1.300 (Claude Code)'");
+  await bin("claude", "echo '2.1.314 (Claude Code)'");
   return (await doctor(env, { environment: { ...environment(), ...extra } })).checks;
 }
 
@@ -145,7 +145,7 @@ describe("H21 secrets", () => {
     await sandbox.write(join(env.project, ".env"), "FROM_PROJECT=project-value\nFROM_ENV=shadowed\n");
     await sandbox.write(join(env.home, ".smial", ".env"), 'FROM_USER="user-value"\nFROM_PROJECT=shadowed\n');
     await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code]\nsecrets: [FROM_ENV, FROM_PROJECT, FROM_USER, MISSING]\n");
-    await bin("claude", "echo 2.1.300");
+    await bin("claude", "echo 2.1.314");
     const result = await doctor(env, { environment: { ...environment(), FROM_ENV: "env-value" } });
     expect(of(result.checks, "secrets")).toEqual([
       "ok FROM_ENV: from environment",
@@ -163,7 +163,7 @@ describe("H21 secrets", () => {
       join(env.project, "Smialfile"),
       'version: 1\ntargets: [antigravity]\nsecrets: [T]\nmcp:\n  docs: { command: "true", env: { T: "${T}" } }\n',
     );
-    await bin("agy", "echo 1.2.11");
+    await bin("agy", "echo 1.5.9");
     const { checks } = await doctor(env, { environment: { ...environment(), T: "x" } });
     expect(of(checks, "secrets")).toEqual(["ok T: from environment", "warn antigravity: opened without `smial run`, Antigravity starts docs without secrets"]);
     const run = await doctor(env, { environment: { ...environment(), T: "x" }, run: true });
@@ -174,7 +174,7 @@ describe("H21 secrets", () => {
 describe("H22 drift and agent versions", () => {
   test("an item edited by hand and a pending build are reported as drift", async () => {
     await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code]\nmcp:\n  a: { command: \"true\" }\n");
-    await bin("claude", "echo 2.1.300");
+    await bin("claude", "echo 2.1.314");
     const pending = await doctor(env, { environment: environment() });
     expect(of(pending.checks, "drift")).toEqual([`warn project: ${join(env.project, ".mcp.json")}: build pending (create)`]);
     await build(env);
@@ -189,7 +189,7 @@ describe("H22 drift and agent versions", () => {
     await bin("claude", "echo '2.2.0 (Claude Code)'");
     const { checks, failed } = await doctor(env, { environment: { PATH: `${join(env.home, "bin")}:/usr/bin:/bin` } });
     expect(of(checks, "agents")).toEqual([
-      "warn claude-code: version 2.2.0 differs from the supported 2.1.300; formats may have changed",
+      "warn claude-code: version 2.2.0 differs from the supported 2.1.314; formats may have changed",
       "fail antigravity: agy not found in PATH",
     ]);
     expect(failed).toBe(true);

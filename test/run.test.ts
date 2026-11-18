@@ -32,7 +32,7 @@ describe("H23 run", () => {
   test("builds, checks and opens Claude Code with the secrets and the arguments", async () => {
     await sandbox.write(join(env.project, "Smialfile"), smialfile);
     await sandbox.write(join(env.project, ".env"), "DOCS_TOKEN=from-dotenv\n");
-    await agent("claude", "2.1.300", 7);
+    await agent("claude", "2.1.314", 7);
     const { options } = runner();
     expect(await run("claude-code", env, { ...options, args: ["-p", "hello"] })).toBe(7);
     expect(await recorded("claude")).toBe(`args=-p hello token=from-dotenv cwd=${env.project}\n`);
@@ -41,7 +41,7 @@ describe("H23 run", () => {
 
   test("opens agy for antigravity and does not require the other agent", async () => {
     await sandbox.write(join(env.project, "Smialfile"), smialfile);
-    await agent("agy", "1.2.11");
+    await agent("agy", "1.5.9");
     const { options } = runner({ DOCS_TOKEN: "from-env" });
     expect(await run("antigravity", env, options)).toBe(0);
     expect(await recorded("agy")).toBe(`args= token=from-env cwd=${env.project}\n`);
@@ -49,7 +49,7 @@ describe("H23 run", () => {
 
   test("a doctor failure blocks the agent and shows the fix; --force opens anyway", async () => {
     await sandbox.write(join(env.project, "Smialfile"), smialfile);
-    await agent("claude", "2.1.300");
+    await agent("claude", "2.1.314");
     const blocked = runner();
     expect(await run("claude-code", env, blocked.options)).toBe(1);
     expect(await recorded("claude")).toBeUndefined();
@@ -64,12 +64,12 @@ describe("H23 run", () => {
     await agent("claude", "2.9.0");
     const { options, output } = runner({ DOCS_TOKEN: "x" });
     expect(await run("claude-code", env, options)).toBe(0);
-    expect(output.join("")).toContain("warn  claude-code: version 2.9.0 differs from the supported 2.1.300");
+    expect(output.join("")).toContain("warn  claude-code: version 2.9.0 differs from the supported 2.1.314");
   });
 
   test("smial run passes the arguments after -- and returns the agent exit code", async () => {
     await sandbox.write(join(env.project, "Smialfile"), "version: 1\ntargets: [claude-code]\n");
-    await agent("claude", "2.1.300", 3);
+    await agent("claude", "2.1.314", 3);
     const proc = Bun.spawnSync(["bun", join(import.meta.dir, "../src/cli.ts"), "run", "claude-code", "--", "--model", "x"], {
       cwd: env.project,
       env: { ...process.env, HOME: env.home, PATH: `${join(env.home, "bin")}:${process.env.PATH}`, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" },

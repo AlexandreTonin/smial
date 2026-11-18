@@ -4,6 +4,7 @@
   "description": "Declarative, portable and verifiable environments for AI coding agents",
   "type": "module",
   "private": true,
+  "license": "Apache-2.0",
   "bin": {
     "smial": "src/cli.ts"
   },

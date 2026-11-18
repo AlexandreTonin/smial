@@ -9,8 +9,8 @@ import { checkBinary, checkService, versionOf } from "./requires";
 import type { Check, Context } from "./types";
 
 export const AGENTS: Record<Target, { bin: string; version: string }> = {
-  "claude-code": { bin: "claude", version: "2.1.300" },
-  antigravity: { bin: "agy", version: "1.2.11" },
+  "claude-code": { bin: "claude", version: "2.1.314" },
+  antigravity: { bin: "agy", version: "1.5.9" },
 };
 
 export type DoctorOptions = { target?: Target; environment?: NodeJS.ProcessEnv; run?: boolean };

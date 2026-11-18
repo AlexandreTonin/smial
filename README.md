@@ -31,3 +31,7 @@ bun run e2e   # end-to-end test in an Ubuntu container (requires Docker)
 ```
 
 Supported platforms: Linux (Ubuntu) and macOS.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

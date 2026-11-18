@@ -85,7 +85,7 @@ check /tmp/hook.txt '"permissionDecision":"deny"'
 
 mkdir -p "$HOME/bin"
 export PATH="$HOME/bin:$PATH"
-for agent in "claude 2.1.300" "agy 1.2.11"; do
+for agent in "claude 2.1.314" "agy 1.5.9"; do
   set -- $agent
   printf '#!/bin/sh\nif [ "$1" = "--version" ]; then echo %s; exit 0; fi\necho "token=$DOCS_TOKEN args=$*" > "$HOME/%s.txt"\nexit 5\n' "$2" "$1" > "$HOME/bin/$1"
   chmod +x "$HOME/bin/$1"
@@ -97,7 +97,7 @@ if smial doctor > /tmp/doctor.txt; then fail "doctor passed with a missing secre
 check /tmp/doctor.txt "FAIL  DOCS_TOKEN: not defined"
 check /tmp/doctor.txt "FAIL  docs:"
 check /tmp/doctor.txt "/guard.sh: dry run answered pass"
-check /tmp/doctor.txt "ok    claude-code: 2.1.300"
+check /tmp/doctor.txt "ok    claude-code: 2.1.314"
 check /tmp/doctor.txt "warn  antigravity: opened without \`smial run\`"
 
 if smial run claude-code 2> /tmp/run.txt; then fail "run opened the agent with doctor failures"; fi
