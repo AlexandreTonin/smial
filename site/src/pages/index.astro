@@ -6,17 +6,17 @@ import Terminal from "../components/Terminal.astro";
 import Toca from "../components/Toca.astro";
 
 const install = [
-  { text: "Clone o repositório. Ele ainda é privado.", cmd: "git clone git@github.com:AlexandreTonin/smial.git" },
+  { text: "Clone o repositório.", cmd: "git clone git@github.com:AlexandreTonin/smial.git" },
   { text: "Compile o binário. Precisa do Bun; roda em macOS e Linux.", cmd: "cd smial && bun install && bun run build" },
   { text: "Coloque o binário num diretório do PATH.", cmd: "cp dist/smial ~/.local/bin/" },
   { text: "Escreva um Smialfile na raiz do projeto e veja o plano sem gravar nada.", cmd: "smial build --dry-run" },
 ];
 
 const faq = [
-  { q: "Com quais agentes funciona?", a: "Hoje, o build gera a configuração do Claude Code. O Antigravity é o próximo. Outros agentes ficam para depois." },
+  { q: "Com quais agentes funciona?", a: "Com o Claude Code e o Antigravity CLI. Outros agentes ficam para depois." },
   { q: "Já tenho um ~/.claude configurado. O smial vai apagar?", a: "Não. O build mescla com o que existe e só controla os itens que ele mesmo gerou. Se um item do Smialfile tiver o mesmo nome de algo seu e conteúdo diferente, o build para e mostra o conflito sem gravar nada." },
   { q: "Os segredos vão para o git?", a: "Não. O Smialfile declara só o nome do segredo, e os arquivos gerados guardam a referência, como ${DOCS_TOKEN}. O valor vem das variáveis de ambiente." },
-  { q: "Posso versionar os arquivos gerados?", a: "Pode. No escopo de projeto, os caminhos são relativos, então o CLAUDE.md, o .mcp.json e os links das skills funcionam em qualquer máquina que clonar o repositório." },
+  { q: "Posso versionar os arquivos gerados?", a: "Pode. No escopo de projeto, os caminhos são relativos, então o CLAUDE.md, o .mcp.json, o .agents/mcp_config.json e os links das skills funcionam em qualquer máquina que clonar o repositório. Os hooks precisam do smial instalado." },
   { q: "E se eu editar um arquivo gerado à mão?", a: "O próximo build percebe a diferença, aponta o item e para. Você passa a mudança para o Smialfile ou descarta com --force." },
 ];
 ---
@@ -132,22 +132,22 @@ const faq = [
           </header>
           <div class="cmds">
             <article class="cmd">
-              <span class="state"><span class="dot"></span>disponível para o Claude Code</span>
+              <span class="state"><span class="dot"></span>disponível</span>
               <h3>smial build</h3>
               <p>Gera a configuração nativa de cada agente. Mescla com o que já existe, mostra o plano com <code>--dry-run</code> e lista o que não tem equivalente no destino.</p>
             </article>
-            <article class="cmd later">
-              <span class="state"><span class="dot off"></span>em breve</span>
+            <article class="cmd">
+              <span class="state"><span class="dot"></span>disponível</span>
               <h3>smial doctor</h3>
               <p>Testa o ambiente em execução: programas e versões, serviços com healthcheck, conexão com cada servidor MCP, scripts de hook e segredos.</p>
             </article>
-            <article class="cmd later">
-              <span class="state"><span class="dot off"></span>em breve</span>
+            <article class="cmd">
+              <span class="state"><span class="dot"></span>disponível</span>
               <h3>smial run</h3>
               <p>Faz o build e o doctor e abre o agente com os segredos no processo. Se o doctor achar um problema, o agente não abre.</p>
             </article>
-            <article class="cmd later">
-              <span class="state"><span class="dot off"></span>em breve</span>
+            <article class="cmd">
+              <span class="state"><span class="dot"></span>disponível</span>
               <h3>smial import</h3>
               <p>Lê a configuração que você já tem e escreve um Smialfile. O que não tiver tradução vai para um bloco <code>native</code>.</p>
             </article>
@@ -165,9 +165,9 @@ const faq = [
             <div><dt>Só mexe no que gerou</dt><dd>Cada item gerado fica num manifesto em <code>~/.smial/state</code>. Suas linhas no <code>CLAUDE.md</code> e suas permissões ficam onde estão.</dd></div>
             <div><dt>Conflito não grava nada</dt><dd>Se um item gerado foi editado, o build mostra o conflito e sai sem escrever. <code>--force</code> sobrescreve, mas nunca apaga uma pasta que o smial não criou.</dd></div>
             <div><dt>O plano vem antes</dt><dd><code>--dry-run</code> lista cada arquivo e cada chave que mudaria. <code>--json</code> entrega o mesmo resumo para scripts.</dd></div>
-            <div><dt>Segredos ficam fora do disco</dt><dd>O Smialfile declara só o nome. Nos arquivos gerados fica <code>{"${DOCS_TOKEN}"}</code>; o valor vem do ambiente.</dd></div>
+            <div><dt>Segredos ficam fora do disco</dt><dd>O Smialfile declara só o nome, e o import move para o <code>.env</code> os valores que reconhece como credencial. Nos arquivos gerados fica <code>{"${DOCS_TOKEN}"}</code>; o valor vem do ambiente.</dd></div>
             <div><dt>Erro aparece antes da escrita</dt><dd>O Smialfile é validado inteiro antes de qualquer arquivo ser tocado.<pre><code>unknown field `skill`; did you mean `skills`?</code></pre></dd></div>
-            <div><dt>Permissão nunca fica mais aberta</dt><dd>Uma regra sem tradução exata no destino é omitida ou fica mais restrita, e o caso entra no relatório de perda.</dd></div>
+            <div><dt>Permissão traduzida nunca fica mais aberta</dt><dd>Uma regra sem tradução exata no destino é omitida ou fica mais restrita, e o caso entra no relatório de perda. O Antigravity não guarda permissões por projeto: nesse caso, o build e o doctor avisam que a proibição não vale nele.</dd></div>
           </dl>
         </div>
       </section>
@@ -176,19 +176,20 @@ const faq = [
         <div class="wrap">
           <header>
             <h2>Outras ferramentas.</h2>
-            <p>amtiYo/agents e o APM sincronizam instruções, skills e MCP entre muitos agentes. O smial atende menos agentes e cobre também hooks, permissões, dependências e o teste do ambiente.</p>
+            <p>amtiYo/agents, o APM e o rulesync sincronizam a configuração entre muitos agentes. O smial atende só dois, mas converte a entrada e a resposta dos hooks, declara dependências e testa o ambiente.</p>
           </header>
           <div class="tbl">
             <table>
-              <thead><tr><th></th><th>smial</th><th>amtiYo/agents</th><th>APM</th></tr></thead>
+              <thead><tr><th></th><th>smial</th><th>amtiYo/agents</th><th>APM</th><th>rulesync</th></tr></thead>
               <tbody>
-                <tr><td>Instruções, skills e MCP</td><td class="y">sim</td><td class="y">sim</td><td class="y">sim</td></tr>
-                <tr><td>Permissões</td><td class="y">sim</td><td class="n">não</td><td class="n">não</td></tr>
-                <tr><td>Hooks portáveis</td><td class="w">em breve</td><td class="n">não</td><td class="n">não</td></tr>
-                <tr><td>Programas e serviços declarados</td><td class="w">em breve</td><td class="n">não</td><td class="n">não</td></tr>
-                <tr><td>Teste do ambiente em execução</td><td class="w">em breve</td><td class="w">servidores MCP</td><td class="n">não</td></tr>
-                <tr><td>Lockfile de versões</td><td class="n">não</td><td class="n">não</td><td class="y">sim</td></tr>
-                <tr><td>Agentes atendidos</td><td>2</td><td>18</td><td>9</td></tr>
+                <tr><td>Instruções, skills e MCP</td><td class="y">sim</td><td class="y">sim</td><td class="y">sim</td><td class="y">sim</td></tr>
+                <tr><td>Permissões</td><td class="y">sim</td><td class="n">não</td><td class="n">não</td><td class="y">sim</td></tr>
+                <tr><td>Registro de hooks</td><td class="y">sim</td><td class="n">não</td><td class="y">sim</td><td class="y">sim</td></tr>
+                <tr><td>Entrada e resposta de hook em formato único</td><td class="y">sim</td><td class="n">não</td><td class="n">não</td><td class="n">não</td></tr>
+                <tr><td>Programas e serviços declarados</td><td class="y">sim</td><td class="n">não</td><td class="n">não</td><td class="n">não</td></tr>
+                <tr><td>Teste do ambiente em execução</td><td class="y">sim</td><td class="w">servidores MCP</td><td class="n">não</td><td class="n">não</td></tr>
+                <tr><td>Lockfile de versões</td><td class="n">não</td><td class="n">não</td><td class="y">sim</td><td class="y">sim</td></tr>
+                <tr><td>Agentes atendidos</td><td>2</td><td>18</td><td>9</td><td>mais de 60</td></tr>
               </tbody>
             </table>
           </div>
