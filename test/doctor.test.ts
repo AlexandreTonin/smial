@@ -125,6 +125,7 @@ describe("H20 hooks", () => {
     await chmod(await sandbox.write(join(env.project, "hooks", "ok.sh"), '#!/bin/sh\ngrep -q \'"dry_run":true\' && echo \'{"decision":"pass"}\'\n'), 0o755);
     await sandbox.write(join(env.project, "hooks", "plain.sh"), "#!/bin/sh\n");
     await chmod(await sandbox.write(join(env.project, "hooks", "noisy.sh"), "#!/bin/sh\necho not json\n"), 0o755);
+    await bin("smial", "true");
     const checks = await check(
       "hooks:\n  - { event: pre_tool, match: [shell], run: ./hooks/ok.sh }\n  - { event: stop, run: ./hooks/plain.sh }\n  - { event: stop, run: ./hooks/noisy.sh }\n  - { event: stop, run: ./hooks/gone.sh }\n  - { event: stop, run: gone-xyz --flag }\n  - { event: post_tool, run: \"exit 2\" }\n",
     );
@@ -137,6 +138,58 @@ describe("H20 hooks", () => {
       "fail stop: gone-xyz --flag: gone-xyz not found in PATH",
       "fail post_tool: exit 2: dry run exited with code 2",
     ]);
+  });
+
+  test("without smial in PATH the hooks cannot run in the agents", async () => {
+    const checks = await check('hooks:\n  - { event: stop, run: "true" }\n', { PATH: `${join(env.home, "bin")}:/usr/bin:/bin` });
+    expect(of(checks, "hooks")).toEqual(["ok stop: true: dry run answered pass", "fail smial: smial not found in PATH; the agents run every hook through it"]);
+  });
+});
+
+describe("native block", () => {
+  const fixture = join(import.meta.dir, "fixtures", "mcp", "server.ts");
+
+  test("the program of each native hook is looked up without running it", async () => {
+    await chmod(await sandbox.write(join(env.project, "hooks", "ok.sh"), "#!/bin/sh\ntouch ran\n"), 0o755);
+    const native = {
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [
+            { type: "command", command: '"$CLAUDE_PROJECT_DIR"/hooks/ok.sh --fast' },
+            { type: "command", command: '"${CLAUDE_PROJECT_DIR}/hooks/ok.sh"' },
+            { type: "command", command: "./hooks/gone.sh" },
+            { type: "command", command: "$TOOL run" },
+            { type: "http", url: "https://example.com" },
+          ],
+        },
+      ],
+    };
+    const checks = await check(`native:\n  claude-code:\n    settings:\n      hooks: ${JSON.stringify(native)}\n`);
+    expect(of(checks, "hooks").map((line) => line.replace("native claude-code: ", ""))).toEqual([
+      'ok "$CLAUDE_PROJECT_DIR"/hooks/ok.sh --fast: program found; native hooks are not executed',
+      'ok "${CLAUDE_PROJECT_DIR}/hooks/ok.sh": program found; native hooks are not executed',
+      `fail ./hooks/gone.sh: ${join(env.project, "hooks", "gone.sh")} not found`,
+      "warn $TOOL run: the program cannot be found without running the command; not checked",
+      "warn http: http hooks are not checked",
+    ]);
+    expect(await Bun.file(join(env.project, "ran")).exists()).toBe(false);
+  });
+
+  test("native MCP servers complete the handshake, with the references of Claude Code expanded", async () => {
+    const servers = {
+      docs: { command: "bun", args: [fixture], env: { REQUIRED_TOKEN: "${MISSING_TOKEN:-s3cret}" }, timeout: 1000 },
+      old: { type: "sse", url: "https://example.com/sse" },
+      gone: { command: "gone-xyz", timeout: 1000 },
+    };
+    const checks = await check(`native:\n  claude-code:\n    mcp: ${JSON.stringify({ mcpServers: servers })}\n`);
+    expect(of(checks, "mcp").slice(0, 2)).toEqual(["ok native claude-code: docs: fixture 1.2.3", "warn native claude-code: old: this kind of server is not checked"]);
+    expect(of(checks, "mcp")[2]).toStartWith("fail native claude-code: gone:");
+  });
+
+  test("the native block of another agent is ignored", async () => {
+    const checks = await check('native:\n  antigravity:\n    hooks: { mine: { PreToolUse: [{ command: gone-xyz }] } }\n');
+    expect(of(checks, "hooks")).toEqual([]);
   });
 });
 
@@ -168,6 +221,23 @@ describe("H21 secrets", () => {
     expect(of(checks, "secrets")).toEqual(["ok T: from environment", "warn antigravity: opened without `smial run`, Antigravity starts docs without secrets"]);
     const run = await doctor(env, { environment: { ...environment(), T: "x" }, run: true });
     expect(of(run.checks, "secrets")).toEqual(["ok T: from environment"]);
+  });
+
+  test("with the claude-code target, only secrets that are in files need smial run", async () => {
+    const smialfile = 'secrets: [T]\nmcp:\n  docs: { command: "true", env: { T: "${T}" } }\n';
+    expect(of(await check(smialfile, { T: "x" }), "secrets")).toEqual(["ok T: from environment"]);
+    await sandbox.write(join(env.project, ".env"), "T=x\n");
+    expect(of(await check(smialfile), "secrets")).toEqual(["ok T: from .env", "warn claude-code: opened without `smial run`, Claude Code starts docs without secrets"]);
+  });
+});
+
+describe("permissions an agent does not enforce", () => {
+  test("a project deny without translation is a warning", async () => {
+    await sandbox.write(join(env.project, "Smialfile"), 'version: 1\ntargets: [claude-code, antigravity]\npermissions:\n  allow: ["shell(ls *)"]\n  deny: ["shell(rm -rf *)"]\n');
+    const { checks } = await doctor(env, { environment: environment() });
+    expect(of(checks, "permissions")).toEqual(["warn project: antigravity: does not enforce permissions.deny[0] shell(rm -rf *)"]);
+    const claude = await doctor(env, { environment: environment(), target: "claude-code" });
+    expect(of(claude.checks, "permissions")).toEqual([]);
   });
 });
 

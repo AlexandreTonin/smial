@@ -5,9 +5,12 @@ import { parseOutput } from "../hooks/shim";
 import { isToolEvent, matchOf, type Hook } from "../hooks/tools";
 import type { Check, Context } from "./types";
 
-async function executable(run: string, { env, environment }: Context): Promise<string | undefined> {
-  const word = /^'([^']+)'|^(\S+)/.exec(run);
-  const first = word?.[1] ?? word?.[2] ?? run;
+export function firstWord(run: string): string {
+  const word = /^(?:"[^"]*"|'[^']*'|[^\s"'])+/.exec(run)?.[0] ?? run;
+  return word.replace(/["']/g, "");
+}
+
+export async function notExecutable(first: string, { env, environment }: Context): Promise<string | undefined> {
   if (!first.includes("/")) {
     const found = await execute("sh", ["-c", 'command -v "$1"', "sh", first], { seconds: 5, env: environment, stderr: "ignore" });
     return found.failure ? `${first} not found in PATH` : undefined;
@@ -18,9 +21,14 @@ async function executable(run: string, { env, environment }: Context): Promise<s
   return mode & 0o111 ? undefined : `${path} is not executable`;
 }
 
+export function checkShim({ environment }: Context): Check[] {
+  if (Bun.which("smial", { PATH: environment.PATH ?? "" })) return [];
+  return [{ group: "hooks", name: "smial", status: "fail", detail: "smial not found in PATH; the agents run every hook through it", fix: "copy the smial binary to a directory in PATH" }];
+}
+
 export async function checkHook(hook: Hook, context: Context): Promise<Check> {
   const name = `${hook.event}: ${hook.run}`;
-  const missing = await executable(hook.run, context);
+  const missing = await notExecutable(firstWord(hook.run), context);
   if (missing) return { group: "hooks", name, status: "fail", detail: missing, ...(missing.endsWith("not executable") && { fix: "make it executable with chmod +x" }) };
   const input = {
     version: 1,

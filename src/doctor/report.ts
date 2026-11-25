@@ -1,7 +1,7 @@
 import type { Check, Group } from "./types";
 import type { DoctorResult } from ".";
 
-const GROUPS: Group[] = ["requires", "services", "mcp", "hooks", "secrets", "agents", "drift"];
+const GROUPS: Group[] = ["requires", "services", "mcp", "hooks", "secrets", "agents", "permissions", "drift"];
 const LABELS = { ok: "ok  ", warn: "warn", fail: "FAIL" };
 
 const count = (checks: Check[], status: Check["status"]) => checks.filter((check) => check.status === status).length;

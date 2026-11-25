@@ -1,10 +1,11 @@
-import { build } from "../build";
+import { build, type ScopeResult } from "../build";
 import { selectScopes, smialfilePath, type Env } from "../paths";
 import { resolveSecrets, secretValues } from "../secrets";
 import { resolveSmialfile } from "../smialfile/inherit";
-import type { Smialfile, Target } from "../smialfile/schema";
-import { checkHook } from "./hooks";
+import type { McpServer, Smialfile, Target } from "../smialfile/schema";
+import { checkHook, checkShim } from "./hooks";
 import { checkMcp } from "./mcp";
+import { checkNative } from "./native";
 import { checkBinary, checkService, versionOf } from "./requires";
 import type { Check, Context } from "./types";
 
@@ -25,7 +26,8 @@ async function checkAgent(target: Target, { environment }: Context): Promise<Che
   return { group: "agents", name: target, status: "warn", detail: `version ${version ?? "unknown"} differs from the supported ${supported}; formats may have changed` };
 }
 
-const citesSecret = (values: Record<string, string> | undefined) => Object.values(values ?? {}).some((value) => /\$\{[A-Z_][A-Z0-9_]*\}/.test(value));
+const cited = ({ env, headers }: McpServer) =>
+  [...Object.values(env ?? {}), ...Object.values(headers ?? {})].flatMap((value) => [...value.matchAll(/\$\{([A-Z_][A-Z0-9_]*)\}/g)].map((match) => match[1]!));
 
 async function checkSecrets(smialfile: Smialfile, targets: Target[], env: Env, environment: NodeJS.ProcessEnv, run = false): Promise<Check[]> {
   const secrets = await resolveSecrets(smialfile.secrets ?? [], env, environment);
@@ -34,20 +36,31 @@ async function checkSecrets(smialfile: Smialfile, targets: Target[], env: Env, e
       ? { group: "secrets", name, status: "ok", detail: `from ${source}` }
       : { group: "secrets", name, status: "fail", detail: "not defined", fix: `export ${name} or add it to .env or ~/.smial/.env` },
   );
-  const dependent = Object.entries(smialfile.mcp ?? {}).filter(([, server]) => citesSecret(server.env) || citesSecret(server.headers));
-  if (!run && targets.includes("antigravity") && dependent.length) {
-    checks.push({
-      group: "secrets",
-      name: "antigravity",
-      status: "warn",
-      detail: `opened without \`smial run\`, Antigravity starts ${dependent.map(([name]) => name).join(", ")} without secrets`,
-    });
+  if (run) return checks;
+  const inFiles = new Set(secrets.filter(({ source }) => source && source !== "environment").map(({ name }) => name));
+  const dependent = Object.entries(smialfile.mcp ?? {}).map(([name, server]) => ({ name, secrets: cited(server) }));
+  const without: [Target, string, string[]][] = [
+    ["claude-code", "Claude Code", dependent.filter(({ secrets }) => secrets.some((name) => inFiles.has(name))).map(({ name }) => name)],
+    ["antigravity", "Antigravity", dependent.filter(({ secrets }) => secrets.length).map(({ name }) => name)],
+  ];
+  for (const [target, label, servers] of without) {
+    if (!targets.includes(target) || !servers.length) continue;
+    checks.push({ group: "secrets", name: target, status: "warn", detail: `opened without \`smial run\`, ${label} starts ${servers.join(", ")} without secrets` });
   }
   return checks;
 }
 
-async function checkDrift(env: Env, target: Target | undefined): Promise<Check[]> {
-  const { scopes } = await build(env, { dryRun: true, target });
+function checkPermissions({ scope, losses }: ScopeResult): Check[] {
+  return [...Map.groupBy(losses.filter(({ weaker }) => weaker), ({ target }) => target)].map(([target, weaker]) => ({
+    group: "permissions",
+    name: `${scope}: ${target}`,
+    status: "warn",
+    detail: `does not enforce ${weaker.map(({ item, original }) => `${item} ${original}`).join(", ")}`,
+    fix: "declare these rules in ~/.smial/Smialfile",
+  }));
+}
+
+function checkDrift(scopes: ScopeResult[]): Check[] {
   return scopes.flatMap(({ scope, changes }) =>
     changes
       .filter(({ action }) => action !== "unchanged" && action !== "adopt")
@@ -72,6 +85,8 @@ async function checkScope(smialfile: Smialfile, env: Env, options: DoctorOptions
     Promise.all(requires.map(([name, requirement]) => checkService(name, requirement, context))).then((checks) => checks.flat()),
     Promise.all(Object.entries(smialfile.mcp ?? {}).map(([name, server]) => checkMcp(name, server, context))),
     Promise.all((smialfile.hooks ?? []).map((hook) => checkHook(hook, context))),
+    smialfile.hooks?.length ? checkShim(context) : [],
+    checkNative(smialfile, targets, context),
     checkSecrets(smialfile, targets, env, environment, options.run),
     Promise.all(targets.map((target) => checkAgent(target, context))),
   ]);
@@ -86,7 +101,8 @@ export async function doctor(env: Env, options: DoctorOptions = {}): Promise<Doc
     const { smialfile } = await resolveSmialfile(smialfilePath(scope, env), env.home);
     all.push(...(await checkScope(smialfile, env, options)));
   }
-  all.push(...(await checkDrift(env, options.target)));
+  const planned = await build(env, { dryRun: true, target: options.target });
+  all.push(...planned.scopes.flatMap(checkPermissions), ...checkDrift(planned.scopes));
   const checks = [...new Map(all.map((check) => [`${check.group}:${check.name}`, check])).values()];
   return { checks, failed: checks.some(({ status }) => status === "fail") };
 }
