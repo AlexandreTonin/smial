@@ -87,7 +87,22 @@ export async function findRules(dir: string, imported: Imported): Promise<void> 
 const REFERENCE = /\$\{([^}]*)\}/g;
 const STRICT = /^[A-Z_][A-Z0-9_]*$/;
 const SENSITIVE = /token|key|secret|password|passwd|credential|auth/i;
+const FLAG = /^--?[\w-]*(?:token|key|secret|password|passwd|credential|auth)[\w-]*(?:=(.+))?$/i;
+const IN_URL = /\/\/[^/@\s]+:[^/@\s]+@|[?&][\w-]*(?:token|key|secret|password)[\w-]*=(?!\$\{)/i;
+const isCredential = (key: string, value: string) =>
+  SENSITIVE.test(key) && !!value && !value.includes("${") && !/^(true|false)$/i.test(value) && !(/tokens$/i.test(key) && /^\d+$/.test(value));
 const snake = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "_$1");
+
+function moveToEnv(label: string, owner: string, field: "env" | "headers", key: string, value: string, imported: Imported): string {
+  const [, scheme = "", secret = value] = field === "headers" ? (/^(Bearer |Basic |Token )?(.*)$/i.exec(value) ?? []) : [];
+  const own = snake(`${owner}_${field === "headers" && /^authorization$/i.test(key) ? "token" : key}`);
+  const taken = imported.secrets[key] !== undefined && imported.secrets[key] !== secret;
+  const name = field === "env" && STRICT.test(key) && !taken ? key : own;
+  imported.secrets[name] = secret;
+  imported.secretNames.push(name);
+  imported.warnings.push(`${label}: the value was moved to .env as ${name}`);
+  return `${scheme}\${${name}}`;
+}
 
 function extract(server: string, field: "env" | "headers", values: unknown, imported: Imported): Record<string, string> | undefined | null {
   if (values === undefined) return undefined;
@@ -97,22 +112,56 @@ function extract(server: string, field: "env" | "headers", values: unknown, impo
     const references = [...value.matchAll(REFERENCE)].map((match) => match[1]!);
     if (references.some((name) => !STRICT.test(name))) return null;
     imported.secretNames.push(...references);
-    if (references.length || !SENSITIVE.test(key) || !value) {
-      result[key] = value;
-      continue;
-    }
-    const [, scheme = "", secret = value] = field === "headers" ? (/^(Bearer |Basic |Token )?(.*)$/i.exec(value) ?? []) : [];
-    const name = field === "env" && STRICT.test(key) ? key : snake(`${server}_${field === "headers" && /^authorization$/i.test(key) ? "token" : key}`);
-    imported.secrets[name] = secret;
-    imported.secretNames.push(name);
-    imported.warnings.push(`mcp.${server}.${field}.${key}: the value was moved to .env as ${name}`);
-    result[key] = `${scheme}\${${name}}`;
+    result[key] = isCredential(key, value) ? moveToEnv(`mcp.${server}.${field}.${key}`, server, field, key, value, imported) : value;
   }
   return result;
 }
 
+// Native blocks are copied without translation, so their credentials are moved out before they reach the Smialfile.
+export function nativeServerWithoutCredentials(server: string, raw: unknown, target: Target, imported: Imported): unknown {
+  if (!isObject(raw)) return raw;
+  const result: Json = { ...raw };
+  for (const field of ["env", "headers"] as const) {
+    if (!isObject(raw[field])) continue;
+    result[field] = Object.fromEntries(
+      Object.entries(raw[field]).flatMap(([key, value]): [string, unknown][] => {
+        if (typeof value !== "string" || !isCredential(key, value)) return [[key, value]];
+        const reference = moveToEnv(`mcp.${server}.${field}.${key}`, server, field, key, value, imported);
+        if (target === "claude-code") return [[key, reference]];
+        imported.warnings.push(`mcp.${server}.${field}.${key}: omitted, because Antigravity does not expand \${VAR}`);
+        return [];
+      }),
+    );
+  }
+  return result;
+}
+
+export function settingsEnvWithoutCredentials(values: Json, imported: Imported): Json {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => {
+      if (typeof value !== "string" || !isCredential(key, value)) return true;
+      moveToEnv(`settings.env.${key}`, "settings", "env", key, value, imported);
+      return false;
+    }),
+  );
+}
+
+function warnInlineCredentials(server: string, raw: Json, imported: Imported): void {
+  const args: unknown[] = Array.isArray(raw.args) ? raw.args : [];
+  args.forEach((arg, index) => {
+    const flag = typeof arg === "string" ? FLAG.exec(arg) : null;
+    const next = args[index + 1];
+    const value = flag?.[1] ?? (typeof next === "string" && !next.startsWith("-") ? next : undefined);
+    if (flag && value && !value.includes("${")) imported.warnings.push(`mcp.${server}.args[${index}]: looks like a credential and was copied as it is; move it to env`);
+  });
+  const url = raw.url ?? raw.serverUrl;
+  if (typeof url === "string" && IN_URL.test(url)) imported.warnings.push(`mcp.${server}.url: looks like it has a credential and was copied as it is; move it to headers`);
+}
+
 export function importServer(name: string, raw: unknown, urlKey: "url" | "serverUrl", allowed: string[], imported: Imported): boolean {
-  if (!isObject(raw) || Object.keys(raw).some((key) => !allowed.includes(key))) return false;
+  if (!isObject(raw)) return false;
+  warnInlineCredentials(name, raw, imported);
+  if (Object.keys(raw).some((key) => !allowed.includes(key))) return false;
   const strings = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === "string");
   const remote = typeof raw[urlKey] === "string";
   if (remote === (typeof raw.command === "string") || (raw.args !== undefined && !strings(raw.args))) return false;

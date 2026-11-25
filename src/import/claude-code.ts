@@ -4,7 +4,7 @@ import { claudeCodeRules } from "../adapters/claude-code-permissions";
 import { readBlock } from "../build/markdown";
 import { claudeCodePaths, type Env, type Scope } from "../paths";
 import { expandHome } from "../smialfile/load";
-import { emptyImport, findRules, findSkills, importHook, importRules, importServer, isObject, linkTarget, pushNative, readJsonFile, setNative, type Imported } from "./shared";
+import { emptyImport, findRules, findSkills, importHook, importRules, importServer, isObject, linkTarget, nativeServerWithoutCredentials, pushNative, readJsonFile, setNative, settingsEnvWithoutCredentials, type Imported } from "./shared";
 
 const TARGET = "claude-code";
 const SERVER_KEYS = ["type", "command", "args", "env", "url", "headers"];
@@ -33,7 +33,7 @@ function servers(config: Record<string, unknown>, imported: Imported): void {
   for (const [name, raw] of Object.entries(isObject(config.mcpServers) ? config.mcpServers : {})) {
     const type = isObject(raw) ? raw.type : undefined;
     const known = type === undefined || (type === "stdio" && typeof raw.command === "string") || (type === "http" && typeof raw.url === "string");
-    if (!known || !importServer(name, raw, "url", SERVER_KEYS, imported)) setNative(imported.native, ["mcp", "mcpServers", name], raw);
+    if (!known || !importServer(name, raw, "url", SERVER_KEYS, imported)) setNative(imported.native, ["mcp", "mcpServers", name], nativeServerWithoutCredentials(name, raw, TARGET, imported));
   }
 }
 
@@ -56,6 +56,10 @@ export async function importClaudeCode(scope: Scope, env: Env): Promise<Imported
   const { permissions, hooks: _, ...others } = settings;
   importRules(isObject(permissions) ? permissions : {}, reverse, (rule) => claudeCodeRules(rule), imported, ["settings", "permissions"]);
   hooks(settings, scope, env, imported);
+  if (isObject(others.env)) {
+    others.env = settingsEnvWithoutCredentials(others.env, imported);
+    if (!Object.keys(others.env).length) delete others.env;
+  }
   for (const [key, value] of Object.entries(others)) setNative(imported.native, ["settings", key], value);
   await findRules(paths.rules, imported);
   return imported;

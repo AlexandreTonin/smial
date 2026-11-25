@@ -304,3 +304,76 @@ describe("H25 import from Antigravity and combine", () => {
     expect(sandbox.cli("import", "--from", "cursor").stderr).toContain("unknown agent in --from: cursor");
   });
 });
+
+describe("credentials outside the common model", () => {
+  const importText = async (files: Record<string, unknown>, from: "claude-code" | "antigravity" = "claude-code") => {
+    for (const [path, content] of Object.entries(files)) await sandbox.write(join(env.project, path), json(content));
+    const { warnings } = await importConfig(env, { from: [from] });
+    return { warnings, text: await readFile(join(env.project, "Smialfile"), "utf8"), smialfile: await readYaml(env.project, "Smialfile") };
+  };
+
+  test("a native Claude Code server keeps only the reference", async () => {
+    const { text, smialfile } = await importText({
+      ".mcp.json": {
+        mcpServers: {
+          extra: { command: "docs", timeout: 60000, env: { API_KEY: "leak-env", MAX_TOKENS: "4096", URL: "${URL:-http://x}" } },
+          remote: { type: "sse", url: "https://example.com", headers: { Authorization: "Bearer leak-header" } },
+        },
+      },
+    });
+    expect(text).not.toContain("leak-");
+    expect(smialfile.secrets).toEqual(["API_KEY", "REMOTE_TOKEN"]);
+    expect(smialfile.native["claude-code"].mcp.mcpServers).toEqual({
+      extra: { command: "docs", timeout: 60000, env: { API_KEY: "${API_KEY}", MAX_TOKENS: "4096", URL: "${URL:-http://x}" } },
+      remote: { type: "sse", url: "https://example.com", headers: { Authorization: "Bearer ${REMOTE_TOKEN}" } },
+    });
+    expect(await readFile(join(env.project, ".env"), "utf8")).toBe('API_KEY="leak-env"\nREMOTE_TOKEN="leak-header"\n');
+  });
+
+  test("a native Antigravity server loses the credential, with a warning", async () => {
+    const { text, warnings, smialfile } = await importText({ ".agents/mcp_config.json": { mcpServers: { extra: { command: "docs", disabled: false, env: { API_KEY: "leak-env", LEVEL: "debug" } } } } }, "antigravity");
+    expect(text).not.toContain("leak-");
+    expect(smialfile.native.antigravity.mcp.mcpServers.extra).toEqual({ command: "docs", disabled: false, env: { LEVEL: "debug" } });
+    expect(warnings).toContain("antigravity: mcp.extra.env.API_KEY: omitted, because Antigravity does not expand ${VAR}");
+  });
+
+  test("credentials in settings.env go to .env and the other variables stay", async () => {
+    const { text, smialfile } = await importText({ ".claude/settings.json": { env: { SERVICE_API_KEY: "leak-settings", MAX_THINKING_TOKENS: "8000", USE_KEYCHAIN: "true" } } });
+    expect(text).not.toContain("leak-");
+    expect(smialfile.secrets).toEqual(["SERVICE_API_KEY"]);
+    expect(smialfile.native["claude-code"].settings.env).toEqual({ MAX_THINKING_TOKENS: "8000", USE_KEYCHAIN: "true" });
+  });
+
+  test("two servers with the same variable and different values keep both", async () => {
+    const { smialfile } = await importText({ ".mcp.json": { mcpServers: { a: { command: "a", env: { API_KEY: "one" } }, b: { command: "b", env: { API_KEY: "two" } } } } });
+    expect(smialfile.mcp.b.env).toEqual({ API_KEY: "${B_API_KEY}" });
+    expect(await readFile(join(env.project, ".env"), "utf8")).toBe('API_KEY="one"\nB_API_KEY="two"\n');
+  });
+
+  test("a credential in args or in the URL is kept, with a warning that does not show it", async () => {
+    const { warnings } = await importText({
+      ".mcp.json": {
+        mcpServers: {
+          flag: { command: "a", args: ["--token=inline-value"] },
+          pair: { command: "b", args: ["--api-key", "inline-value", "--verbose"] },
+          clean: { command: "c", args: ["--token=${TOKEN}", "--no-auth", "--verbose"] },
+          query: { type: "http", url: "https://example.com/mcp?api_key=inline-value" },
+        },
+      },
+    });
+    const inline = warnings.filter((warning) => warning.includes("looks like"));
+    expect(inline).toEqual([
+      "claude-code: mcp.flag.args[0]: looks like a credential and was copied as it is; move it to env",
+      "claude-code: mcp.pair.args[0]: looks like a credential and was copied as it is; move it to env",
+      "claude-code: mcp.query.url: looks like it has a credential and was copied as it is; move it to headers",
+    ]);
+    expect(inline.join()).not.toContain("inline-value");
+  });
+
+  test("a secret with different values in the two agents is reported", async () => {
+    await sandbox.write(join(env.project, ".mcp.json"), json({ mcpServers: { a: { command: "a", env: { API_KEY: "one" } } } }));
+    await sandbox.write(join(env.project, ".agents", "mcp_config.json"), json({ mcpServers: { b: { command: "b", env: { API_KEY: "two" } } } }));
+    const { warnings } = await importConfig(env, { from: ["claude-code", "antigravity"] });
+    expect(warnings).toContain("API_KEY has different values in the agents; kept the one from claude-code");
+  });
+});

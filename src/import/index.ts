@@ -51,6 +51,9 @@ function combine(sources: Imported[], scope: Scope, env: Env): { merged: Omit<Im
     }
     for (const hook of other.hooks) if (!merged.hooks.some((existing) => stableStringify(existing) === stableStringify(hook))) merged.hooks.push(hook);
     for (const list of LISTS) merged.permissions[list] = [...new Set([...merged.permissions[list], ...other.permissions[list]])];
+    for (const [name, value] of Object.entries(other.secrets)) {
+      if (merged.secrets[name] !== undefined && merged.secrets[name] !== value) warnings.push(`${name} has different values in the agents; kept the one from ${preferred.target}`);
+    }
     Object.assign(merged.secrets, { ...other.secrets, ...merged.secrets });
     merged.secretNames.push(...other.secretNames);
     merged.native[other.target] = other.native;

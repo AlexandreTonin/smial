@@ -34,4 +34,5 @@ export function secretValues(secrets: Secret[]): Record<string, string> {
   return Object.fromEntries(secrets.flatMap(({ name, value }) => (value === undefined ? [] : [[name, value]])));
 }
 
-export const expandSecrets = (text: string, values: Record<string, string>) => text.replace(/\$\{([A-Z_][A-Z0-9_]*)\}/g, (_, name: string) => values[name] ?? "");
+export const expandSecrets = (text: string, values: Record<string, string>) =>
+  text.replace(/\$\{([A-Za-z_]\w*)(?::-([^}]*))?\}/g, (_, name: string, fallback = "") => values[name] ?? fallback);

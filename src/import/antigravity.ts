@@ -1,6 +1,6 @@
 import { antigravityRule } from "../adapters/antigravity-permissions";
 import { antigravityPaths, type Env, type Scope } from "../paths";
-import { emptyImport, findRules, findSkills, importHook, importRules, importServer, isObject, linkTarget, pushNative, readJsonFile, setNative, type Imported } from "./shared";
+import { emptyImport, findRules, findSkills, importHook, importRules, importServer, isObject, linkTarget, nativeServerWithoutCredentials, pushNative, readJsonFile, setNative, type Imported } from "./shared";
 
 const TARGET = "antigravity";
 const SERVER_KEYS = ["command", "args", "env", "cwd", "serverUrl", "headers"];
@@ -45,7 +45,7 @@ export async function importAntigravity(scope: Scope, env: Env): Promise<Importe
   imported.skills = await findSkills(paths.skills);
   const config = await readJsonFile(paths.mcp, imported.warnings);
   for (const [name, raw] of Object.entries(isObject(config.mcpServers) ? config.mcpServers : {})) {
-    if (!importServer(name, raw, "serverUrl", SERVER_KEYS, imported)) setNative(imported.native, ["mcp", "mcpServers", name], raw);
+    if (!importServer(name, raw, "serverUrl", SERVER_KEYS, imported)) setNative(imported.native, ["mcp", "mcpServers", name], nativeServerWithoutCredentials(name, raw, TARGET, imported));
   }
   hooks(await readJsonFile(paths.hooks, imported.warnings), scope, env, imported);
   const { permissions, ...others } = await readJsonFile(paths.settings, imported.warnings);
