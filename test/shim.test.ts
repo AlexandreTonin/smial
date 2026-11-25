@@ -144,7 +144,7 @@ describe("H15 running the script", () => {
     expect(await hook("antigravity", "stop", deny)).toEqual({ decision: "continue", reason: "no" });
   });
 
-  test("the same policy blocks the same command in both agents (spike 01 experiment)", async () => {
+  test("the same policy blocks the same command in both agents", async () => {
     const policy = await sandbox.write(
       join(env.project, "policy.sh"),
       `#!/bin/sh\nif grep -q forbidden; then echo '{"decision":"deny","reason":"smial policy: forbidden path"}'; fi\n`,

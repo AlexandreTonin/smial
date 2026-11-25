@@ -18,7 +18,7 @@ async function actionOf(desired: Item[], manifest: Manifest, current: unknown) {
   return { action: change!.action, reason: change!.reason };
 }
 
-describe("reconcile decision table (architecture, section 4.1)", () => {
+describe("reconcile decision table", () => {
   test.each([
     ["desired, not in manifest, absent on disk", [item(1)], empty, undefined, "create", undefined],
     ["desired, not in manifest, same value on disk", [item(1)], empty, 1, "adopt", undefined],
