@@ -7,7 +7,8 @@ export type Item =
   | { kind: "json"; file: string; path: string[]; value: unknown }
   | { kind: "json-entry"; file: string; path: string[]; value: unknown };
 
-export type Loss = { target: string; item: string; original: string; result: string; reason: string };
+// weaker: a deny or ask rule that the generated environment does not enforce.
+export type Loss = { target: string; item: string; original: string; result: string; reason: string; weaker?: true };
 
 export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;

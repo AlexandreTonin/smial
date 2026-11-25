@@ -2,7 +2,7 @@ import type { Item } from "../items";
 import type { Change } from "./reconcile";
 import type { BuildResult } from ".";
 
-const SYMBOLS: Partial<Record<Change["action"], string>> = { create: "+", update: "~", remove: "-", conflict: "!" };
+const SYMBOLS: Partial<Record<Change["action"], string>> = { create: "+", update: "~", remove: "-", adopt: "=", conflict: "!" };
 
 const visible = (changes: Change[]) => changes.filter(({ action }) => SYMBOLS[action]);
 
@@ -25,10 +25,16 @@ export function formatSummary(result: BuildResult, home: string): string {
     if (!shown.length) lines.push("  nothing to do");
     for (const [file, fileChanges] of Map.groupBy(shown, ({ item }) => item.file)) {
       lines.push(`  ${display(file, home)}`);
-      for (const { action, item, reason } of fileChanges) lines.push(`    ${SYMBOLS[action]} ${location(item)}${reason ? ` (${reason})` : ""}`);
+      for (const { action, item, reason } of fileChanges) {
+        const note = action === "adopt" ? "already there; now managed by smial" : reason;
+        lines.push(`    ${SYMBOLS[action]} ${location(item)}${note ? ` (${note})` : ""}`);
+      }
     }
     if (!losses.length) lines.push("  no losses");
     for (const loss of losses) lines.push(`  loss: ${loss.target} ${loss.item} ${JSON.stringify(loss.original)}: ${loss.result} (${loss.reason})`);
+    for (const [target, weaker] of Map.groupBy(losses.filter(({ weaker }) => weaker), ({ target }) => target)) {
+      lines.push(`  warning: ${target} does not enforce ${weaker.length} of the deny and ask rules; its environment is less restrictive than the Smialfile`);
+    }
     for (const warning of warnings) lines.push(`  warning: ${warning}`);
   }
   if (result.conflicts.length) {

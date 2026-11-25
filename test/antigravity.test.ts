@@ -37,7 +37,7 @@ describe("H11 instructions, skills and MCP in Antigravity", () => {
   test("project scope writes .agents/mcp_config.json in the Antigravity format (golden file)", async () => {
     await writeProject(env.project);
     await build(env, { scope: "project" });
-    const generated = (await readFile(join(env.project, ".agents", "mcp_config.json"), "utf8")).replaceAll(env.project, "<project>");
+    const generated = await readFile(join(env.project, ".agents", "mcp_config.json"), "utf8");
     expect(generated).toBe(await readFile(join(import.meta.dir, "golden", "antigravity.mcp.project.json"), "utf8"));
   });
 
@@ -76,6 +76,17 @@ describe("H11 instructions, skills and MCP in Antigravity", () => {
     ]);
     expect(result.scopes[0]!.losses[0]!.reason).toContain("inherits the value from the environment set by smial run");
     expect(result.scopes[0]!.losses[1]!.reason).toContain("set this variable manually");
+  });
+
+  test("paths inside the project are relative in the project scope and absolute in the user scope", async () => {
+    await writeProject(env.project, smialfile.replace("cwd: ./mcp", "cwd: ."));
+    await build(env, { scope: "project" });
+    const project = JSON.parse(await readFile(join(env.project, ".agents", "mcp_config.json"), "utf8"));
+    expect(project.mcpServers.docs).toMatchObject({ args: ["./mcp/docs/index.js", "--verbose"], cwd: "." });
+    await writeProject(join(env.home, ".smial"));
+    await build(env, { scope: "user" });
+    const user = JSON.parse(await readFile(join(env.home, ".gemini", "config", "mcp_config.json"), "utf8"));
+    expect(user.mcpServers.docs).toMatchObject({ args: [join(env.home, ".smial", "mcp", "docs", "index.js"), "--verbose"], cwd: join(env.home, ".smial", "mcp") });
   });
 
   test("no secret value appears in any generated file", async () => {

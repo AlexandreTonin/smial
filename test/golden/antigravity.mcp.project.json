@@ -3,13 +3,13 @@
     "docs": {
       "command": "node",
       "args": [
-        "<project>/mcp/docs/index.js",
+        "./mcp/docs/index.js",
         "--verbose"
       ],
       "env": {
         "LEVEL": "debug"
       },
-      "cwd": "<project>/mcp"
+      "cwd": "./mcp"
     },
     "search": {
       "serverUrl": "https://example.com/mcp",

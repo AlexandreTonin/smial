@@ -44,7 +44,8 @@ function skills(smialfile: Smialfile, scope: Scope, env: Env): Item[] {
   }));
 }
 
-function portable(value: string, scope: Scope, env: Env): string {
+export function portable(value: string, scope: Scope, env: Env): string {
+  if (scope === "project" && value === env.project) return ".";
   return scope === "project" && value.startsWith(env.project + sep) ? `./${relative(env.project, value)}` : value;
 }
 

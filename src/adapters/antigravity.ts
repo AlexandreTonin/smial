@@ -5,7 +5,7 @@ import { antigravityPaths, type Env, type Scope } from "../paths";
 import type { McpServer, Smialfile } from "../smialfile/schema";
 import type { Adapter } from ".";
 import { antigravityRule, type List } from "./antigravity-permissions";
-import { isInside } from "./claude-code";
+import { isInside, portable } from "./claude-code";
 import { nativeItems } from "./native";
 
 const TARGET = "antigravity";
@@ -49,20 +49,25 @@ function withoutSecrets(name: string, field: "env" | "headers", values: Record<s
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-function server(name: string, config: McpServer, losses: Loss[]): Record<string, unknown> {
+function server(name: string, config: McpServer, losses: Loss[], scope: Scope, env: Env): Record<string, unknown> {
   if (config.url) {
     const headers = withoutSecrets(name, "headers", config.headers, losses);
     return { serverUrl: config.url, ...(headers && { headers }) };
   }
-  const env = withoutSecrets(name, "env", config.env, losses);
-  return { command: config.command, ...(config.args && { args: config.args }), ...(env && { env }), ...(config.cwd && { cwd: config.cwd }) };
+  const variables = withoutSecrets(name, "env", config.env, losses);
+  return {
+    command: portable(config.command!, scope, env),
+    ...(config.args && { args: config.args.map((arg) => portable(arg, scope, env)) }),
+    ...(variables && { env: variables }),
+    ...(config.cwd && { cwd: portable(config.cwd, scope, env) }),
+  };
 }
 
 function mcp(smialfile: Smialfile, scope: Scope, env: Env): { items: Item[]; losses: Loss[] } {
   const file = antigravityPaths(scope, env).mcp;
   const losses: Loss[] = [];
   const items = Object.entries(smialfile.mcp ?? {}).map(
-    ([name, config]): Item => ({ kind: "json", file, path: ["mcpServers", name], value: server(name, config, losses) }),
+    ([name, config]): Item => ({ kind: "json", file, path: ["mcpServers", name], value: server(name, config, losses, scope, env) }),
   );
   return { items, losses };
 }
@@ -75,8 +80,9 @@ function permissions(smialfile: Smialfile, scope: Scope, env: Env): { items: Ite
   const losses: Loss[] = [];
   for (const list of LISTS) {
     (smialfile.permissions?.[list] ?? []).forEach((rule, index) => {
-      const loss = (result: string, reason: string) => losses.push({ target: TARGET, item: `permissions.${list}[${index}]`, original: rule, result, reason });
-      if (!file) return loss("ignored", "Antigravity has no project-level permissions file; declare the rule in the user Smialfile");
+      const loss = (result: string, reason: string, weaker = false) =>
+        losses.push({ target: TARGET, item: `permissions.${list}[${index}]`, original: rule, result, reason, ...(weaker && { weaker }) });
+      if (!file) return loss("ignored", "Antigravity has no project-level permissions file; declare the rule in the user Smialfile", list !== "allow");
       const { rules, exact, reason } = antigravityRule(rule, list, env.home);
       if (!exact && list === "allow") return loss("omitted", `${reason}; the translation would be more permissive`);
       if (!exact) loss(`approximated: ${rules.join(", ")}`, `${reason}; the translation is more restrictive`);

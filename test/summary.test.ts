@@ -61,6 +61,13 @@ describe("H09 build summary", () => {
     ]);
   });
 
+  test("an item that was already there is shown when smial takes it over", async () => {
+    await sandbox.write(join(env.project, ".claude", "settings.json"), JSON.stringify({ permissions: { deny: ["Bash(rm -rf *)"] } }));
+    await sandbox.write(join(env.project, "Smialfile"), smialfile);
+    expect(sandbox.cli("build").stdout).toContain('    = permissions.deny "Bash(rm -rf *)" (already there; now managed by smial)\n');
+    expect(sandbox.cli("build").stdout).toBe("project:\n  nothing to do\n  no losses\n");
+  });
+
   test("user scope paths are shown relative to ~", async () => {
     await sandbox.write(join(env.home, ".smial", "Smialfile"), smialfile);
     expect(sandbox.cli("build", "--scope", "user").stdout).toContain("  ~/.claude.json\n");
