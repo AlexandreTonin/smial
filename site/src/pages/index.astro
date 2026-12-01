@@ -5,15 +5,18 @@ import Studio from "../components/Studio.astro";
 import Terminal from "../components/Terminal.astro";
 import Toca from "../components/Toca.astro";
 
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const repo = "https://github.com/AlexandreTonin/smial";
+
 const install = [
-  { text: "Clone o repositório.", cmd: "git clone git@github.com:AlexandreTonin/smial.git" },
-  { text: "Compile o binário. Precisa do Bun; roda em macOS e Linux.", cmd: "cd smial && bun install && bun run build" },
-  { text: "Coloque o binário num diretório do PATH.", cmd: "cp dist/smial ~/.local/bin/" },
+  { text: "Baixe o binário da última versão para o seu sistema: macOS ou Linux, arm64 ou x64.", cmd: `curl -fL -o smial "${repo}/releases/latest/download/smial-$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')"` },
+  { text: "Torne o binário executável e coloque num diretório do PATH.", cmd: "chmod +x smial && mkdir -p ~/.local/bin && mv smial ~/.local/bin/" },
   { text: "Escreva um Smialfile na raiz do projeto e veja o plano sem gravar nada.", cmd: "smial build --dry-run" },
+  { text: "Confira o ambiente e abra o agente com os segredos.", cmd: "smial run claude-code" },
 ];
 
 const faq = [
-  { q: "Com quais agentes funciona?", a: "Com o Claude Code e o Antigravity CLI. Outros agentes ficam para depois." },
+  { q: "Com quais agentes funciona?", a: "Com o Claude Code 2.1.314 e o Antigravity CLI 1.5.9. Se a versão instalada for outra, o smial doctor avisa, porque os formatos podem ter mudado." },
   { q: "Já tenho um ~/.claude configurado. O smial vai apagar?", a: "Não. O build mescla com o que existe e só controla os itens que ele mesmo gerou. Se um item do Smialfile tiver o mesmo nome de algo seu e conteúdo diferente, o build para e mostra o conflito sem gravar nada." },
   { q: "Os segredos vão para o git?", a: "Não. O Smialfile declara só o nome do segredo, e os arquivos gerados guardam a referência, como ${DOCS_TOKEN}. O valor vem das variáveis de ambiente." },
   { q: "Posso versionar os arquivos gerados?", a: "Pode. No escopo de projeto, os caminhos são relativos, então o CLAUDE.md, o .mcp.json, o .agents/mcp_config.json e os links das skills funcionam em qualquer máquina que clonar o repositório. Os hooks precisam do smial instalado." },
@@ -28,8 +31,8 @@ const faq = [
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>smial</title>
     <meta name="description" content="O Smialfile descreve o ambiente de um agente de IA de programação. O smial gera a configuração nativa de cada agente e confere se o ambiente funciona." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/brand/smial-mark-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="icon" href={`${base}brand/smial-mark-32.png`} sizes="32x32" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" />
@@ -37,13 +40,14 @@ const faq = [
   <body>
     <header class="bar gutter">
       <div class="wrap">
-        <a class="mark" href="/"><img src="/brand/smial-mark.svg" alt="" width="34" height="34" /><span>smial</span></a>
+        <a class="mark" href={base}><img src={`${base}brand/smial-mark.svg`} alt="" width="34" height="34" /><span>smial</span></a>
         <nav aria-label="Principal">
           <a href="#como-funciona">Como funciona</a>
           <a href="#problema">Problema</a>
           <a href="#comandos">Comandos</a>
           <a href="#comparacao">Comparação</a>
           <a href="#perguntas">Perguntas</a>
+          <a href={repo}>GitHub</a>
         </nav>
         <a class="pill light" href="#instalar">Instalar</a>
       </div>
@@ -56,16 +60,16 @@ const faq = [
           <h1>O ambiente do seu agente, em um arquivo.</h1>
           <p class="lede">Instruções, skills, servidores MCP, hooks e permissões num só Smialfile. O smial gera a configuração nativa de cada agente e confere se o ambiente funciona.</p>
           <div class="cta">
-            <a class="pill light" href="#instalar">Instalar a partir do código</a>
+            <a class="pill light" href="#instalar">Instalar</a>
             <a class="pill ghost" href="#como-funciona">Ver como funciona</a>
           </div>
-          <p class="status"><span class="dot"></span><span><strong>smial build</strong> já funciona para o Claude Code. O resto está em desenvolvimento.</span></p>
+          <p class="status"><span class="dot"></span><span><strong>Versão 1.0.0, concluída.</strong> Os quatro comandos funcionam no Claude Code e no Antigravity CLI.</span></p>
           <Studio />
           <div class="facts">
             <div><b>14</b><span>linhas no Smialfile do exemplo</span></div>
             <div><b>4</b><span>arquivos nativos gerados para o Claude Code</span></div>
             <div><b>0</b><span>linhas suas apagadas pelo build</span></div>
-            <div><b>2</b><span>agentes no plano: Claude Code e Antigravity</span></div>
+            <div><b>2</b><span>agentes atendidos: Claude Code e Antigravity CLI</span></div>
           </div>
         </div>
       </section>
@@ -189,7 +193,7 @@ const faq = [
                 <tr><td>Programas e serviços declarados</td><td class="y">sim</td><td class="n">não</td><td class="n">não</td><td class="n">não</td></tr>
                 <tr><td>Teste do ambiente em execução</td><td class="y">sim</td><td class="w">servidores MCP</td><td class="n">não</td><td class="n">não</td></tr>
                 <tr><td>Lockfile de versões</td><td class="n">não</td><td class="n">não</td><td class="y">sim</td><td class="y">sim</td></tr>
-                <tr><td>Agentes atendidos</td><td>2</td><td>18</td><td>9</td><td>mais de 60</td></tr>
+                <tr><td>Destinos atendidos</td><td>2</td><td>18</td><td>14</td><td>mais de 60</td></tr>
               </tbody>
             </table>
           </div>
@@ -200,7 +204,8 @@ const faq = [
         <div class="wrap install">
           <header>
             <h2>Instalar.</h2>
-            <p>Ainda não há pacote publicado. Por enquanto, o smial é compilado a partir do código.</p>
+            <p>Cada versão publica um binário para macOS e Linux, em arm64 e x64. Para compilar a partir do código, com o Bun: <code>bun install && bun run build</code>.</p>
+            <p><a href={`${repo}/releases/latest`}>Ver a última versão no GitHub</a></p>
           </header>
           <ol class="steps">
             {install.map((step) => (
@@ -235,8 +240,8 @@ const faq = [
 
     <footer class="end gutter">
       <div class="wrap">
-        <a class="mark" href="/"><img src="/brand/smial-mark.svg" alt="" width="34" height="34" /><span>smial</span></a>
-        <span>Em desenvolvimento. macOS e Linux.</span>
+        <a class="mark" href={base}><img src={`${base}brand/smial-mark.svg`} alt="" width="34" height="34" /><span>smial</span></a>
+        <span>Versão 1.0.0. macOS e Linux. Licença Apache 2.0. <a href={repo}>Código no GitHub</a></span>
       </div>
     </footer>
 

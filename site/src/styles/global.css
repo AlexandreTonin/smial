@@ -70,7 +70,6 @@ p code, li code, td code, dd code, summary code {
 }
 
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--moss); box-shadow: 0 0 0 3px rgb(59 122 53 / 0.15); flex: none; }
-.dot.off { background: transparent; border: 1px solid var(--muted); box-shadow: none; }
 
 /* barra superior */
 .bar {
@@ -153,9 +152,6 @@ p code, li code, td code, dd code, summary code {
 .out .file pre { padding: 10px 12px; font-size: 0.78rem; color: var(--ink-2); line-height: 1.6; }
 .out.focus .file { opacity: 0.3; }
 .out.focus .file.on { opacity: 1; border-color: var(--brass-dim); box-shadow: 0 0 0 3px rgb(201 162 78 / 0.18); }
-.out .soon { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 32px; background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: blur(4px); }
-.out .soon[hidden] { display: none; }
-.out .soon div { display: grid; gap: 12px; justify-items: center; max-width: 36ch; color: var(--ink-2); font-size: 0.95rem; }
 .studio .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); background: var(--bg-2); }
 
 /* faixa de números */
@@ -177,16 +173,13 @@ p code, li code, td code, dd code, summary code {
 .fig svg { display: block; width: 100%; min-width: 760px; height: auto; }
 .fig .wire { fill: none; stroke: var(--line-2); stroke-width: 1.2; }
 .fig .flow { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 11; stroke-linecap: round; }
-.fig .flow.soon { stroke: var(--muted); opacity: .55; }
 .fig .box { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
 .fig .box.core { fill: var(--panel); stroke: var(--ink); stroke-width: 2.5; }
-.fig .box.ghost { fill: none; stroke: var(--line-2); stroke-dasharray: 4 4; }
 .fig .stage { fill: var(--bg-2); stroke: var(--line-2); }
 .fig text { font-family: var(--sans); fill: var(--ink); font-size: 15px; }
 .fig text.mono { font-family: var(--mono); font-size: 11.5px; fill: var(--ink-2); }
 .fig text.dim { fill: var(--muted); }
 .fig .ok { fill: var(--moss); }
-.fig .wait { fill: none; stroke: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { .fig .flow { animation: flow 1.4s linear infinite; } }
 @keyframes flow { to { stroke-dashoffset: -28; } }
 .legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
@@ -254,8 +247,8 @@ tr:last-child td { border-bottom: 0; }
 .install { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: start; }
 .install header { display: grid; gap: 18px; }
 .install header p { color: var(--ink-2); max-width: 46ch; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: s; }
-.steps li { counter-increment: s; display: grid; gap: 8px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .steps li p { color: var(--ink-2); font-size: 0.93rem; display: flex; gap: 10px; }
 .steps li p::before { content: counter(s); font-family: var(--mono); font-size: 0.78rem; color: var(--brass); padding-top: 2px; }
 .copyable { position: relative; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); }

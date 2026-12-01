@@ -3,9 +3,9 @@ const stages = ["load", "inherit", "adapter", "reconcile", "apply"];
 ---
 
 <figure class="fig" style="margin:0">
-  <div class="cap"><span>Fig. 1, fluxo do smial build</span><span>o tracejado ainda não existe</span></div>
+  <div class="cap"><span>Fig. 1, fluxo do smial build</span><span>Claude Code e Antigravity CLI</span></div>
   <div class="canvas">
-    <svg viewBox="0 0 1100 420" role="img" aria-label="O Smialfile pessoal e o do projeto entram no smial build, que passa por load, inherit, adapter, reconcile e apply e gera a configuração do Claude Code; a saída para o Antigravity e o smial doctor ainda não existem.">
+    <svg viewBox="0 0 1100 420" role="img" aria-label="O Smialfile pessoal e o do projeto entram no smial build, que passa por load, inherit, adapter, reconcile e apply e gera a configuração do Claude Code e do Antigravity; depois, o smial doctor testa o ambiente.">
       <path class="wire" d="M196 130 C260 130 260 200 330 200" />
       <path class="wire" d="M196 270 C260 270 260 200 330 200" />
       <path class="flow" d="M196 130 C260 130 260 200 330 200" />
@@ -30,20 +30,20 @@ const stages = ["load", "inherit", "adapter", "reconcile", "apply"];
       <path class="wire" d="M770 170 C830 170 830 110 890 110" />
       <path class="flow" d="M770 170 C830 170 830 110 890 110" />
       <path class="wire" d="M770 230 C830 230 830 290 890 290" />
-      <path class="flow soon" d="M770 230 C830 230 830 290 890 290" />
+      <path class="flow" d="M770 230 C830 230 830 290 890 290" />
 
       <rect class="box" x="890" y="70" width="180" height="80" rx="10" />
       <circle class="ok" cx="912" cy="98" r="5" />
       <text x="926" y="104">Claude Code</text>
       <text class="mono dim" x="912" y="130">CLAUDE.md .mcp.json …</text>
-      <rect class="box ghost" x="890" y="250" width="180" height="80" rx="10" />
-      <circle class="wait" cx="912" cy="278" r="5" />
-      <text x="926" y="284" class="dim">Antigravity</text>
+      <rect class="box" x="890" y="250" width="180" height="80" rx="10" />
+      <circle class="ok" cx="912" cy="278" r="5" />
+      <text x="926" y="284">Antigravity</text>
       <text class="mono dim" x="912" y="310">.agents/ …</text>
 
-      <path class="wire" d="M550 270 V340" style="stroke-dasharray:4 4" />
-      <rect class="box ghost" x="470" y="340" width="160" height="56" rx="10" />
-      <text x="550" y="374" class="mono dim" text-anchor="middle">smial doctor</text>
+      <path class="wire" d="M550 270 V340" />
+      <rect class="box" x="470" y="340" width="160" height="56" rx="10" />
+      <text x="550" y="374" class="mono" text-anchor="middle">smial doctor</text>
     </svg>
   </div>
   <div class="legend">

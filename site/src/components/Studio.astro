@@ -6,7 +6,7 @@ const s = (text: string) => `<span class="s">${text}</span>`;
 
 const source: Src[] = [
   { html: `${k("version:")} 1` },
-  { html: `${k("targets:")} [claude-code]` },
+  { html: `${k("targets:")} [claude-code, antigravity]` },
   { html: `${k("instructions:")} ./AGENTS.md`, key: "instructions" },
   { html: `${k("skills:")} [./skills/commit-changes]`, key: "skills" },
   { html: `${k("secrets:")} [DOCS_TOKEN]`, key: "mcp" },
@@ -22,10 +22,14 @@ const source: Src[] = [
 ];
 
 const outputs = [
-  { key: "instructions", file: "CLAUDE.md", kind: "bloco", body: "<!-- smial:begin -->\n@AGENTS.md\n<!-- smial:end -->" },
-  { key: "skills", file: ".claude/skills/commit-changes", kind: "link", body: "-> ../../skills/commit-changes" },
-  { key: "mcp", file: ".mcp.json", kind: "mcpServers.docs", body: '"docs": {\n  "type": "stdio",\n  "command": "node",\n  "args": ["./mcp/docs.js"],\n  "env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }\n}' },
-  { key: "permissions", file: ".claude/settings.json", kind: "permissions", body: '"allow": ["Bash(npm test)", "WebFetch(domain:nodejs.org)"],\n"ask":   ["Bash(git push *)"],\n"deny":  ["Read(.env)"]' },
+  { agent: "claude", key: "instructions", file: "CLAUDE.md", kind: "bloco", body: "<!-- smial:begin -->\n@AGENTS.md\n<!-- smial:end -->" },
+  { agent: "claude", key: "skills", file: ".claude/skills/commit-changes", kind: "link", body: "-> ../../skills/commit-changes" },
+  { agent: "claude", key: "mcp", file: ".mcp.json", kind: "mcpServers.docs", body: '"docs": {\n  "type": "stdio",\n  "command": "node",\n  "args": ["./mcp/docs.js"],\n  "env": { "DOCS_TOKEN": "${DOCS_TOKEN}" }\n}' },
+  { agent: "claude", key: "permissions", file: ".claude/settings.json", kind: "permissions", body: '"allow": ["Bash(npm test)", "WebFetch(domain:nodejs.org)"],\n"ask":   ["Bash(git push *)"],\n"deny":  ["Read(.env)"]' },
+  { agent: "antigravity", key: "instructions", file: "AGENTS.md", kind: "lido direto", body: "O Antigravity lê o AGENTS.md da raiz.\nNada é gerado." },
+  { agent: "antigravity", key: "skills", file: ".agents/skills/commit-changes", kind: "link", body: "-> ../../skills/commit-changes" },
+  { agent: "antigravity", key: "mcp", file: ".agents/mcp_config.json", kind: "mcpServers.docs", body: '"docs": {\n  "command": "node",\n  "args": ["./mcp/docs.js"]\n}\n\nO segredo não vai para o arquivo:\no smial run entrega DOCS_TOKEN no ambiente.' },
+  { agent: "antigravity", key: "permissions", file: "permissões", kind: "não geradas", body: "O Antigravity CLI só guarda permissões no nível\ndo usuário. O build lista as 4 regras como perda\ne avisa que o ask e o deny não valem nele." },
 ];
 ---
 
@@ -35,7 +39,7 @@ const outputs = [
     <span class="path">~/todo-api</span>
     <div class="agents" role="group" aria-label="Agente de destino">
       <button type="button" aria-pressed="true" data-agent="claude"><span class="dot"></span>Claude Code</button>
-      <button type="button" aria-pressed="false" data-agent="antigravity"><span class="dot off"></span>Antigravity</button>
+      <button type="button" aria-pressed="false" data-agent="antigravity"><span class="dot"></span>Antigravity</button>
     </div>
   </div>
   <div class="body">
@@ -48,17 +52,11 @@ const outputs = [
     <div class="out">
       <div class="head">gerado por smial build</div>
       {outputs.map((o) => (
-        <div class="file" data-key={o.key}>
+        <div class="file" data-key={o.key} data-agent={o.agent} hidden={o.agent !== "claude"}>
           <header><span>{o.file}</span><span>{o.kind}</span></header>
           <pre><code>{o.body}</code></pre>
         </div>
       ))}
-      <div class="soon" hidden data-soon>
-        <div>
-          <span class="dot off"></span>
-          <p>O build para o Antigravity está em desenvolvimento. O mesmo Smialfile vai gerar <code>.agents/skills/</code>, <code>.agents/mcp_config.json</code> e as permissões na sintaxe dele.</p>
-        </div>
-      </div>
     </div>
   </div>
   <div class="foot">
@@ -72,7 +70,6 @@ const outputs = [
     const lines = [...studio.querySelectorAll<HTMLElement>("li[data-key]")];
     const files = [...studio.querySelectorAll<HTMLElement>(".file")];
     const out = studio.querySelector<HTMLElement>(".out")!;
-    const soon = studio.querySelector<HTMLElement>("[data-soon]")!;
     const keys = [...new Set(lines.map((line) => line.dataset.key!))];
     let touched = false;
     let cycle = 0;
@@ -94,7 +91,7 @@ const outputs = [
     studio.querySelectorAll<HTMLButtonElement>("[data-agent]").forEach((button, _, all) => {
       button.addEventListener("click", () => {
         all.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-        soon.hidden = button.dataset.agent !== "antigravity";
+        for (const file of files) file.hidden = file.dataset.agent !== button.dataset.agent;
       });
     });
 
