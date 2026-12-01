@@ -1,6 +1,6 @@
 {
   "name": "smial",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Declarative, portable and verifiable environments for AI coding agents",
   "type": "module",
   "private": true,
